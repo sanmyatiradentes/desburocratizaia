@@ -1,0 +1,505 @@
+// DesburocratizaIA — quatro lembretes diários, cada um no seu horário (📖 leitura, 🛠️ ferramenta,
+// ⚖️ lei a seu favor e 🧭 passo da trilha) e a tela "Seu dia" em cartões que se passam com o dedo.
+// O servidor (api/push) guarda só o endereço de entrega do aparelho, os horários, o fuso
+// e a trilha com o passo dela; nada que identifique a pessoa.
+
+(function () {
+  var C = window.DESBURO_CONTEUDO;
+  if (!C) return;
+
+  var MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+  var TIPOS = [
+    {id: 'leitura', icone: '📖', nome: 'Leitura do dia', expl: 'Um texto curto sobre Lean, processos, kaizen, inovação, pessoas ou lei, com uma ação para hoje.', padrao: '07:00'},
+    {id: 'ferramenta', icone: '🛠️', nome: 'Ferramenta do dia', expl: 'Uma ferramenta prática com o passo a passo e o cuidado para não engessar.', padrao: '10:00'},
+    {id: 'lei', icone: '⚖️', nome: 'A lei a seu favor', expl: 'Um dispositivo legal conferido no Planalto, como usar e o limite dele.', padrao: '14:00'},
+    {id: 'trilha', icone: '🧭', nome: 'Trilha de 21 dias', expl: 'O passo do dia da sua trilha. Não avisa se você já fez o passo de hoje.', padrao: '08:00'},
+  ];
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+  function ler(chave, padrao) {
+    try { var v = localStorage.getItem(chave); return v ? JSON.parse(v) : padrao; } catch (e) { return padrao; }
+  }
+  function gravar(chave, v) { try { localStorage.setItem(chave, JSON.stringify(v)); } catch (e) {} }
+  function hojeLocal() { var d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+  function chaveData(d) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  // Mesmo índice de js/hoje.js e do servidor: dias desde 1/1/2026.
+  function numeroDia() { return Math.round((hojeLocal() - new Date(2026, 0, 1)) / 86400000); }
+  function indice(lista, n) { return ((n % lista.length) + lista.length) % lista.length; }
+  function maiuscula(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+  function lista(partes) { return partes.join(', ').replace(/, ([^,]*)$/, ' e $1'); }
+
+  // Os quatro lembretes, cada um com horário e liga/desliga.
+  function config() {
+    var c = ler('dbia_lembretes', {}) || {}, out = {};
+    TIPOS.forEach(function (t) {
+      var x = c[t.id] || {};
+      out[t.id] = {on: x.on !== false, hora: x.hora || t.padrao};
+    });
+    return out;
+  }
+
+  // ---------- Trilhas (estado em 'dbia_trilhas', o mesmo de js/hoje.js) ----------
+
+  function estadoTrilhas() { return ler('dbia_trilhas', {}); }
+  // Trilhas em andamento, a mais recente primeiro.
+  function trilhasAtivas() {
+    var est = estadoTrilhas(), l = [];
+    C.trilhas.forEach(function (t) {
+      var s = est[t.id];
+      if (!s || s.feitos.length >= 21) return;
+      l.push({t: t, s: s, ultimo: [s.feitos[s.feitos.length - 1] || s.inicio || '', s.escolhida || ''].sort().pop()});
+    });
+    return l.sort(function (a, b) { return a.ultimo < b.ultimo ? 1 : -1; });
+  }
+  // A do lembrete: a mais recente que ainda tem passo para hoje (senão, a mais recente).
+  function trilhaAtiva() {
+    var l = trilhasAtivas(), hoje = chaveData(hojeLocal());
+    return l.filter(function (x) { return x.s.feitos.indexOf(hoje) === -1; })[0] || l[0] || null;
+  }
+  function trilhaConcluida() {
+    var est = estadoTrilhas(), melhor = null;
+    C.trilhas.forEach(function (t) {
+      var s = est[t.id];
+      if (!s || s.feitos.length < 21) return;
+      var ultimo = s.feitos[s.feitos.length - 1] || '';
+      if (!melhor || ultimo > melhor.ultimo) melhor = {t: t, s: s, ultimo: ultimo};
+    });
+    return melhor;
+  }
+  function escolherTrilha(id) {
+    var est = estadoTrilhas();
+    if (!est[id] || est[id].feitos.length >= 21) est[id] = {inicio: chaveData(hojeLocal()), feitos: []};
+    est[id].escolhida = new Date().toISOString();
+    gravar('dbia_trilhas', est);
+    document.dispatchEvent(new CustomEvent('dbia:trilhas'));
+  }
+  // Até 3 trilhas para começar: primeiro as nunca feitas, depois as concluídas.
+  function sugestoesTrilha() {
+    var est = estadoTrilhas();
+    var novas = C.trilhas.filter(function (t) { return !est[t.id]; });
+    var feitas = C.trilhas.filter(function (t) { return est[t.id] && est[t.id].feitos.length >= 21; });
+    return novas.concat(feitas).slice(0, 3);
+  }
+  function cartaoEscolherTrilha(titulo, texto) {
+    return '<div class="md-capa"><h2>' + titulo + '</h2><p>' + texto + '</p>' + sugestoesTrilha().map(function (t) {
+      return '<div class="md-sugestao"><b>' + esc(t.nome) + '</b><span>' + esc(t.subtitulo) + '</span>' +
+        '<button class="hj-btn" data-md-comecar="' + esc(t.id) + '">Começar</button></div>';
+    }).join('') + '</div>';
+  }
+  function cartaoTrilhas() {
+    var est = estadoTrilhas();
+    return '<div class="hj-tag">🧭 Suas trilhas</div><h3 class="hj-tit">Incluir ou trocar trilha</h3>' +
+      '<p>Você pode fazer mais de uma ao mesmo tempo.</p>' +
+      C.trilhas.map(function (t) {
+        var s = est[t.id], n = s ? s.feitos.length : 0, situacao, botao;
+        if (!s) { situacao = 'Nova'; botao = '<button class="hj-btn" data-md-comecar="' + esc(t.id) + '">Incluir</button>'; }
+        else if (n >= 21) { situacao = '✓ Concluída'; botao = '<button class="hj-btn discreto" data-md-comecar="' + esc(t.id) + '">Refazer</button>'; }
+        else { situacao = 'Em andamento · dia ' + Math.min(n + 1, 21); botao = ''; }
+        return '<div class="md-sugestao' + (s && n < 21 ? ' ativa' : '') + '"><b>' + esc(t.nome) + '</b><span>' + esc(situacao) + ' · ' + esc(t.subtitulo) + '</span>' + botao + '</div>';
+      }).join('');
+  }
+
+  // ---------- Ouvir: áudio gravado (conteudo/audios.js) ou, na falta, a voz do aparelho ----------
+
+  var falando = null, tocador = null;
+  function vozPt() {
+    var vozes = speechSynthesis.getVoices().filter(function (v) { return /^pt(-|_)BR/i.test(v.lang); });
+    // versões "Aprimorada"/"Premium" (baixadas nos Ajustes do iPhone) soam bem menos robóticas
+    var boa = vozes.filter(function (x) { return /aprimorad|enhanced|premium|natural|neural/i.test(x.name); })[0];
+    if (boa) return boa;
+    var pref = ['Luciana', 'Google português do Brasil', 'Francisca', 'Thalita', 'Microsoft Maria'];
+    for (var i = 0; i < pref.length; i++) {
+      var v = vozes.filter(function (x) { return x.name.indexOf(pref[i]) === 0; })[0];
+      if (v) return v;
+    }
+    return vozes[0] || null;
+  }
+  function urlAudio(chave) {
+    var A = window.DBIA_AUDIOS;
+    return A && A.a && A.a[chave] ? A.base + A.a[chave] + '.mp3' : null;
+  }
+  function pararFala() {
+    if (tocador) { tocador.pause(); tocador.onended = tocador.onerror = null; tocador = null; }
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    if (falando) { falando.textContent = '🎧 Ouvir'; falando.classList.remove('falando'); }
+    falando = null;
+  }
+  function ouvirCartao(botao) {
+    var era = falando === botao;
+    pararFala();
+    if (era) return;
+    var url = urlAudio(botao.dataset.mdOuvir);
+    if (!url) { vozDoAparelho(botao); return; }
+    tocador = new Audio(url);
+    falando = botao; botao.textContent = '⏹ Parar'; botao.classList.add('falando');
+    tocador.onended = function () { if (falando === botao) pararFala(); };
+    tocador.onerror = function () { pararFala(); vozDoAparelho(botao); };  // sem internet: voz do celular
+    tocador.play().catch(function () { pararFala(); vozDoAparelho(botao); });
+  }
+  function vozDoAparelho(botao) {
+    if (!('speechSynthesis' in window)) { alert('Seu aparelho não tem leitura em voz alta.'); return; }
+    var copia = botao.closest('.md-card').cloneNode(true);
+    [].forEach.call(copia.querySelectorAll('button, .tr-msg'), function (x) { x.remove(); });
+    var texto = copia.innerText.replace(/[📖🛠️⚖️🧭↗]/gu, ' ').replace(/·/g, ',');
+    var frases = (texto.match(/[^.!?…\n]+[.!?…]*/g) || []).map(function (f) { return f.trim(); }).filter(Boolean);
+    var voz = vozPt();
+    falando = botao; botao.textContent = '⏹ Parar'; botao.classList.add('falando');
+    frases.forEach(function (f, i) {
+      var u = new SpeechSynthesisUtterance(f);
+      u.lang = 'pt-BR'; u.rate = 0.98;
+      if (voz) u.voice = voz;
+      if (i === frases.length - 1) u.onend = function () { if (falando === botao) pararFala(); };
+      speechSynthesis.speak(u);
+    });
+  }
+
+  // ---------- Notificações ----------
+
+  var suporta = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  var instalado = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+  function base64ParaBytes(b64) {
+    var pad = '='.repeat((4 - b64.length % 4) % 4);
+    var bin = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+    var out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  async function inscricaoAtual() {
+    if (!suporta) return null;
+    var reg = await navigator.serviceWorker.ready;
+    return reg.pushManager.getSubscription();
+  }
+  function dadosParaServidor(insc) {
+    var ta = trilhaAtiva() || trilhaConcluida();
+    return {
+      inscricao: insc.toJSON(),
+      lembretes: config(),
+      fuso: Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Manaus',
+      trilha: ta ? ta.t.id : null,
+      trilha_feitos: ta ? ta.s.feitos.length : null,
+      trilha_ultimo: ta ? (ta.s.feitos[ta.s.feitos.length - 1] || null) : null,
+      trilha_extra: Math.max(0, trilhasAtivas().length - 1),
+    };
+  }
+  async function chamar(metodo, url, corpo) {
+    var r = await fetch(url, {method: metodo, headers: {'Content-Type': 'application/json'}, body: corpo ? JSON.stringify(corpo) : undefined});
+    var j = {};
+    try { j = await r.json(); } catch (e) {}
+    if (!r.ok) throw new Error(j.erro || ('erro ' + r.status));
+    return j;
+  }
+  // perm: a promessa de Notification.requestPermission(), pedida no mesmo instante do toque
+  // (o iPhone recusa em silêncio se houver qualquer espera antes do pedido).
+  async function ativar(perm) {
+    perm = await perm;
+    if (perm !== 'granted') throw new Error('As notificações foram bloqueadas. No iPhone: Ajustes › Notificações › DesburocratizaIA › Permitir Notificações. No Android: toque no cadeado ao lado do endereço › Notificações › Permitir. Depois tente de novo.');
+    var reg = await navigator.serviceWorker.ready;
+    var insc = await reg.pushManager.getSubscription();
+    if (!insc) {
+      var chave = (await chamar('GET', '/api/push/inscrever')).chave;
+      insc = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: base64ParaBytes(chave)});
+    }
+    await chamar('POST', '/api/push/inscrever', dadosParaServidor(insc));
+  }
+  async function desativar() {
+    var insc = await inscricaoAtual();
+    if (insc) {
+      try { await chamar('DELETE', '/api/push/inscrever', {inscricao: insc.toJSON()}); } catch (e) {}
+      await insc.unsubscribe();
+    }
+  }
+  // Passo da trilha mudou ou a pessoa voltou ao site: atualiza o servidor (se o lembrete estiver ligado).
+  async function sincronizar() {
+    try {
+      var insc = await inscricaoAtual();
+      if (insc && Notification.permission === 'granted') await chamar('POST', '/api/push/inscrever', dadosParaServidor(insc));
+    } catch (e) {}
+  }
+  document.addEventListener('dbia:trilhas', function () {
+    sincronizar();
+    if (!$('meu-dia').hidden) abrirMeuDia(modoAberto, true);  // marcou o passo pelo cartão
+  });
+
+  // ---------- Painel "Receber meu dia" ----------
+
+  function resumoHorarios(cfg) {
+    return TIPOS.filter(function (t) { return cfg[t.id].on && (t.id !== 'trilha' || trilhaAtiva()); })
+      .map(function (t) { return t.icone + ' ' + t.nome.toLowerCase().replace('a lei a seu favor', 'lei') + ' às ' + cfg[t.id].hora; });
+  }
+
+  async function abrirPainel() {
+    var cfg = config();
+    var insc = await inscricaoAtual().catch(function () { return null; });
+    var ligado = !!insc && Notification.permission === 'granted';
+    var ta = trilhaAtiva(), est = estadoTrilhas();
+    var aviso = '';
+    if (!suporta && ios && !instalado) {
+      aviso = '<p class="lb-aviso">No iPhone, as notificações só funcionam com o DesburocratizaIA <b>instalado na tela de início</b>: toque em <b>Compartilhar</b> ⬆️ e depois em <b>Adicionar à Tela de Início</b>. Abra pelo ícone e volte aqui.</p>';
+    } else if (!suporta) {
+      aviso = '<p class="lb-aviso">Este navegador não recebe notificações. No celular, use o Chrome (Android) ou instale o DesburocratizaIA na tela de início (iPhone).</p>';
+    } else if (Notification.permission === 'denied') {
+      aviso = '<p class="lb-aviso">As notificações estão bloqueadas para o DesburocratizaIA. No iPhone: Ajustes › Notificações › DesburocratizaIA › Permitir Notificações.</p>';
+    }
+    var resumo = resumoHorarios(cfg);
+    $('lembrete-caixa').innerHTML =
+      '<button class="tr-fechar" data-lb-fechar="1" aria-label="Fechar">×</button>' +
+      '<img src="/assets/icone-192.png" alt="" width="52" height="52">' +
+      '<h3>Receber meu dia</h3>' +
+      '<p class="lb-sub">Até quatro lembretes por dia, cada um no horário que você escolher. Ligue só os que quiser.</p>' +
+      aviso +
+      TIPOS.map(function (t) {
+        var extra = '';
+        if (t.id === 'trilha') extra = '<label class="lb-campo">Trilha<select id="lb-tri">' +
+          (ta ? '' : '<option value="">Escolha uma trilha para começar</option>') +
+          C.trilhas.map(function (x) {
+            var s = est[x.id], feitos = s ? s.feitos.length : 0;
+            var rot = x.nome + (feitos >= 21 ? ' (concluída)' : s ? ' (dia ' + Math.min(feitos + 1, 21) + ')' : '');
+            return '<option value="' + esc(x.id) + '"' + (ta && ta.t.id === x.id ? ' selected' : '') + '>' + esc(rot) + '</option>';
+          }).join('') + '</select></label>';
+        return '<div class="lb-bloco">' +
+          '<label class="lb-liga"><input type="checkbox" id="lb-' + t.id + '-on"' + (cfg[t.id].on ? ' checked' : '') + '> <b>' + t.icone + ' ' + t.nome + '</b></label>' +
+          '<p class="lb-expl">' + t.expl + '</p>' +
+          '<label class="lb-campo">Horário<input type="time" id="lb-' + t.id + '-hora" value="' + esc(cfg[t.id].hora) + '"></label>' +
+          extra + '</div>';
+      }).join('') +
+      '<p class="lb-estado" id="lb-estado">' + (ligado && resumo.length ? '🔔 Ligado: ' + esc(resumo.join(' · ')) + '.' : 'Lembretes desligados.') + '</p>' +
+      '<div class="lb-botoes">' +
+        (suporta ? '<button class="btn-primary" data-lb-salvar="1">' + (ligado ? 'Salvar' : '🔔 Ligar lembretes') + '</button>' : '') +
+        (ligado ? '<button class="hj-btn" data-lb-teste="1">Enviar um teste agora</button><button class="hj-btn discreto" data-lb-desligar="1">Desligar tudo</button>' : '') +
+      '</div>' +
+      '<p class="lb-priv">Guardamos só os horários, o fuso, a trilha e o passo dela e o endereço de entrega do seu aparelho, sem nome nem e-mail. Desligar apaga tudo.</p>';
+    $('lembrete').hidden = false;
+  }
+
+  function estado(msg, erro) {
+    var el = $('lb-estado');
+    if (el) { el.textContent = msg; el.classList.toggle('erro', !!erro); }
+  }
+
+  // ---------- Tela "Seu dia" (cartões para passar com o dedo) ----------
+
+  // Cada cartão de conteúdo começa com <!--k:chave--> (chave do áudio gravado em conteudo/audios.js).
+  function cartoesDoDia(modo) {
+    var n = numeroDia(), d = hojeLocal(), cfg = config();
+    var iLt = indice(C.leituras, n), iFer = indice(C.ferramentas, n), iLei = indice(C.leis, n);
+    var lt = C.leituras[iLt], f = C.ferramentas[iFer], l = C.leis[iLei];
+    var ta = trilhaAtiva(), conc = ta ? null : trilhaConcluida();
+    // 'tudo' = o que a pessoa marcou no painel.
+    var com = {};
+    TIPOS.forEach(function (t) { com[t.id] = modo === t.id || (modo === 'tudo' && cfg[t.id].on); });
+    if (com.trilha && modo === 'tudo' && !ta && !conc) com.trilha = false;
+    if (modo === 'tudo' && !com.leitura && !com.ferramenta && !com.lei && !com.trilha) com.leitura = com.ferramenta = com.lei = true;
+
+    var partes = [];
+    if (com.leitura) partes.push('a leitura');
+    if (com.ferramenta) partes.push('a ferramenta');
+    if (com.lei) partes.push('a lei a seu favor');
+    if (com.trilha) partes.push(ta ? 'o passo da sua trilha' : 'a escolha da sua próxima trilha');
+    var titulo = {leitura: 'Sua leitura do dia', ferramenta: 'Ferramenta do dia', lei: 'A lei a seu favor', trilha: 'Sua trilha de hoje'}[modo] || 'Seu dia no DesburocratizaIA';
+    var cards = ['<div class="md-capa"><img src="/assets/icone-192.png" alt="" width="64" height="64"><p class="md-data">' + d.getDate() + ' de ' + MESES[d.getMonth()] + '</p>' +
+      '<h2>' + titulo + '</h2><p>' + maiuscula(lista(partes)) + ' de hoje.</p><p class="md-dica">Deslize →</p></div>'];
+
+    if (com.leitura) cards.push('<!--k:lt:' + iLt + '--><div class="hj-tag">📖 Leitura do dia · ' + esc(lt.eixo) + '</div>' +
+      '<h3 class="hj-tit">' + esc(lt.tema) + '</h3>' +
+      '<div class="hj-autor">' + (lt.link ? '<a href="' + esc(lt.link) + '" target="_blank" rel="noopener">' + esc(lt.fonte) + '</a>' : esc(lt.fonte)) + '</div>' +
+      '<p>' + esc(lt.ideia) + '</p>' +
+      '<div class="hj-acao"><strong>Na prática, hoje</strong><p>' + esc(lt.pratica) + '</p></div>' +
+      '<p class="hj-pergunta">' + esc(lt.pergunta) + '</p><p class="hj-frase">' + esc(lt.frase) + '</p>');
+    if (com.ferramenta) cards.push('<!--k:fer:' + iFer + '--><div class="hj-tag">🛠️ Ferramenta do dia</div>' +
+      '<h3 class="hj-tit">' + esc(f.nome) + '</h3><div class="hj-autor">' + esc(f.origem) + '</div>' +
+      '<p class="hj-ideia">' + esc(f.em_uma_frase) + '</p>' +
+      '<ol class="hj-passos">' + f.como_usar.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ol>' +
+      '<p>' + esc(f.exemplo) + '</p>' +
+      '<div class="hj-alerta"><strong>Cuidado para não engessar</strong><p>' + esc(f.armadilha) + '</p></div>');
+    if (com.lei) cards.push('<!--k:lei:' + iLei + '--><div class="hj-tag">⚖️ A lei a seu favor</div>' +
+      '<h3 class="hj-tit">' + esc(l.norma) + '</h3>' +
+      '<a class="hj-ref" href="' + esc(l.link) + '" target="_blank" rel="noopener">' + esc(l.dispositivo) + ' <span>· ler no Planalto ↗</span></a>' +
+      '<p class="hj-ideia">' + esc(l.o_que_diz) + '</p>' +
+      '<div class="hj-acao"><strong>Como usar</strong><p>' + esc(l.como_usar) + '</p></div>' +
+      '<div class="hj-alerta"><strong>Limite</strong><p>' + esc(l.limite) + '</p></div>');
+    if (com.trilha && ta) trilhasAtivas().forEach(function (x) {
+      var feitoHoje = x.s.feitos.indexOf(chaveData(d)) !== -1;
+      var i = feitoHoje ? x.s.feitos.length - 1 : Math.min(x.s.feitos.length, 20), dia = x.t.dias[i];
+      cards.push('<!--k:tri:' + x.t.id + ':' + i + '--><div class="hj-tag">🧭 Trilha · ' + esc(x.t.nome) + '</div><div class="tr-dia-num">Dia ' + (i + 1) + ' de 21</div>' +
+        '<h3 class="hj-tit">' + esc(dia.titulo) + '</h3><p>' + esc(dia.acao) + '</p><p class="tr-pq"><strong>Por quê:</strong> ' + esc(dia.por_que) + '</p>' +
+        (feitoHoje ? '<p class="tr-msg">✓ Você já fez o passo de hoje. O próximo libera amanhã.</p>'
+          : '<button class="btn-primary" data-feito="' + esc(x.t.id) + '">✓ Fiz hoje</button>') +
+        '<button class="hj-btn" data-md-trilha="' + esc(x.t.id) + '">Ver a trilha completa</button>' +
+        '<button class="hj-btn" data-md-lista-trilhas="1">🔁 Incluir ou trocar trilha</button>');
+    });
+    else if (com.trilha && conc) cards.push(cartaoEscolherTrilha('🎉 Você concluiu ' + esc(conc.t.nome) + '!', '21 dias de prática: a melhoria virou hábito. Que tal a próxima?'));
+    else if (com.trilha) cards.push(cartaoEscolherTrilha('🧭 Escolha sua trilha', 'Uma ação pequena por dia, durante 21 dias.'));
+
+    // botão 🎧 Ouvir no topo de cada cartão de conteúdo (não na capa nem no encerramento)
+    cards = cards.map(function (c) {
+      var k = /^<!--k:([^>]+)-->/.exec(c);
+      return /^<div class="md-capa/.test(c) ? c : '<button class="hj-btn md-ouvir" data-md-ouvir="' + (k ? esc(k[1]) : '1') + '">🎧 Ouvir</button>' + c;
+    });
+    cards.push('<div class="md-capa"><h2>Uma exigência a menos já é um avanço</h2><p>Quer aplicar o que leu hoje a um processo do seu setor?</p>' +
+      '<button class="btn-primary" data-md-chat="1">Perguntar ao DesburocratizaIA</button>' +
+      '<button class="hj-btn" data-lb-abrir="1">🔔 Horários dos lembretes</button></div>');
+    return cards;
+  }
+
+  var modoAberto = 'tudo';
+  function abrirMeuDia(modo, manterPosicao) {
+    pararFala();
+    modoAberto = ['leitura', 'ferramenta', 'lei', 'trilha', 'trilhas'].indexOf(modo) !== -1 ? modo : 'tudo';
+    var pos = manterPosicao === true ? cartaoAtual() : 0;
+    var cards;
+    if (modoAberto === 'trilhas') cards = [cartaoTrilhas()];
+    else {
+      cards = cartoesDoDia(modoAberto);
+      // a capa ("Deslize →") só aparece na primeira vez; depois abre direto no conteúdo
+      if (manterPosicao === true || ler('dbia_capa_vista', false)) cards.shift();
+      gravar('dbia_capa_vista', true);
+    }
+    $('md-trilho').innerHTML = cards.map(function (c) { return '<section class="md-card">' + c + '</section>'; }).join('');
+    $('md-pontos').innerHTML = cards.map(function (_, i) { return '<span' + (i === 0 ? ' class="ativo"' : '') + '></span>'; }).join('');
+    $('meu-dia').hidden = false;
+    document.body.classList.add('md-aberto');
+    pos = Math.min(pos, cards.length - 1);
+    $('md-trilho').style.scrollBehavior = 'auto';
+    $('md-trilho').scrollLeft = pos * $('md-trilho').clientWidth;
+    $('md-trilho').style.scrollBehavior = '';
+    posicao(pos);
+  }
+
+  // Bolinhas e botões acompanham o cartão da vez (como os parabéns do Integra).
+  function posicao(i) {
+    var total = $('md-pontos').children.length;
+    [].forEach.call($('md-pontos').children, function (p, k) { p.classList.toggle('ativo', k === i); });
+    $('md-voltar').hidden = i === 0;
+    $('md-proximo').textContent = i >= total - 1 ? 'Concluir' : 'Próximo';
+  }
+  function cartaoAtual() {  // no primeiro instante a janela ainda não tem largura
+    var t = $('md-trilho'), w = t.clientWidth;
+    return w ? Math.round(t.scrollLeft / w) : 0;
+  }
+  function fecharMeuDia() {
+    pararFala();
+    $('meu-dia').hidden = true;
+    document.body.classList.remove('md-aberto');
+    if (/^#meu-dia/.test(location.hash)) history.replaceState(null, '', location.pathname + '#hoje');
+  }
+  function irPara(delta) {
+    var t = $('md-trilho');
+    t.scrollBy({left: delta * t.clientWidth, behavior: 'smooth'});
+  }
+
+  // ---------- Eventos ----------
+
+  document.addEventListener('click', async function (e) {
+    var b = e.target.closest('button, [data-lb-abrir]');
+    if (!b) return;
+    if (b.dataset.lbAbrir) { e.preventDefault(); fecharMeuDia(); abrirPainel(); }
+    else if (b.dataset.lbFechar) $('lembrete').hidden = true;
+    else if (b.dataset.lbSalvar) {
+      var cfg = {};
+      TIPOS.forEach(function (t) { cfg[t.id] = {on: $('lb-' + t.id + '-on').checked, hora: $('lb-' + t.id + '-hora').value || t.padrao}; });
+      var triEscolhida = $('lb-tri').value;
+      if (!TIPOS.some(function (t) { return cfg[t.id].on; })) { estado('Ligue pelo menos um lembrete (ou toque em "Desligar tudo").', true); return; }
+      if (cfg.trilha.on && !triEscolhida) { estado('Escolha a trilha que você quer fazer.', true); return; }
+      // primeira coisa depois do toque: o iPhone recusa o pedido se houver espera antes
+      var pedido = Notification.permission === 'granted' ? Promise.resolve('granted') : Notification.requestPermission();
+      gravar('dbia_lembretes', cfg);
+      if (cfg.trilha.on && triEscolhida && (!trilhaAtiva() || trilhaAtiva().t.id !== triEscolhida)) escolherTrilha(triEscolhida);
+      b.disabled = true; estado('Ligando…');
+      try {
+        var jaLigado = !!(await inscricaoAtual()) && Notification.permission === 'granted';
+        await ativar(pedido);
+        var teste = '';
+        if (!jaLigado) {  // ao ligar, chega uma única notificação confirmando os horários
+          try { await chamar('POST', '/api/push/teste', {inscricao: (await inscricaoAtual()).toJSON(), confirmar: true}); teste = ' Chegou uma notificação confirmando os horários.'; } catch (er2) {}
+        }
+        estado('🔔 Pronto! Todos os dias: ' + lista(resumoHorarios(cfg)) + '.' + teste);
+        // fecha o painel e já mostra o dia de hoje com o que foi escolhido
+        setTimeout(function () { $('lembrete').hidden = true; abrirMeuDia('tudo'); }, 1800);
+      }
+      catch (er) { estado(er.message, true); }
+      b.disabled = false;
+    }
+    else if (b.dataset.lbTeste) {
+      b.disabled = true; estado('Enviando…');
+      try {
+        await chamar('POST', '/api/push/teste', {inscricao: (await inscricaoAtual()).toJSON()});
+        estado('Enviado. As notificações devem aparecer em alguns segundos.');
+      } catch (er) { estado('Não consegui enviar: ' + er.message, true); }
+      b.disabled = false;
+    }
+    else if (b.dataset.lbDesligar) { await desativar(); estado('Lembretes desligados. Seus dados de notificação foram apagados.'); setTimeout(abrirPainel, 1400); }
+    else if (b.id === 'hj-meu-dia') abrirMeuDia('tudo');
+    else if (b.dataset.mdFechar) fecharMeuDia();
+    else if (b.dataset.mdAnt) irPara(-1);
+    else if (b.dataset.mdProx) { if (cartaoAtual() >= $('md-pontos').children.length - 1) fecharMeuDia(); else irPara(1); }
+    else if (b.dataset.mdChat) { fecharMeuDia(); if (typeof window.preencher === 'function') window.preencher(''); else location.hash = '#ferramenta'; }
+    else if (b.dataset.mdOuvir) ouvirCartao(b);
+    else if (b.dataset.mdListaTrilhas) abrirMeuDia('trilhas');
+    else if (b.dataset.mdComecar) {
+      escolherTrilha(b.dataset.mdComecar);
+      var c2 = config(); c2.trilha.on = true; gravar('dbia_lembretes', c2);
+    }
+    else if (b.dataset.mdTrilha) {
+      fecharMeuDia();
+      var bt = document.querySelector('#tr-lista [data-trilha="' + b.dataset.mdTrilha + '"]');
+      if (bt) { bt.click(); $('trilhas').scrollIntoView({behavior: 'smooth'}); }
+    }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if ($('meu-dia').hidden) return;
+    if (e.key === 'Escape') fecharMeuDia();
+    if (e.key === 'ArrowRight') irPara(1);
+    if (e.key === 'ArrowLeft') irPara(-1);
+  });
+
+  // Bilhete do service worker: '/__abrir' (tocou na notificação; vale 3 min, uma vez só).
+  function lerBilhete() {
+    if (!('caches' in window)) return Promise.resolve(null);
+    return caches.open('dbia-bilhetes').then(function (c) {
+      return c.match('/__abrir').then(function (r) {
+        if (!r) return null;
+        return r.json().then(function (j) {
+          return c.delete('/__abrir').then(function () { return j && Date.now() - j.em < 180000 ? j.modo : null; });
+        });
+      });
+    }).catch(function () { return null; });
+  }
+
+  function iniciar() {
+    $('md-trilho').addEventListener('scroll', function () { posicao(cartaoAtual()); }, {passive: true});
+    $('meu-dia').addEventListener('click', function (e) { if (e.target === this) fecharMeuDia(); });
+    // #meu-dia-leitura, -ferramenta, -lei e -trilha vêm de cada notificação; #meu-dia abre tudo.
+    function modoDoEndereco(h) { var m = /^#meu-dia(?:-(leitura|ferramenta|lei|trilha))?$/.exec(h || ''); return m ? (m[1] || 'tudo') : null; }
+    var modo = modoDoEndereco(location.hash);
+    // o endereço da notificação vale uma vez: sem isso, o iPhone reabre o app nele da próxima vez
+    if (modo) history.replaceState(null, '', location.pathname);
+    // Notificação tocada: abre a seção dela. Pelo ícone do app: abre tudo o que foi marcado.
+    // Pelo site no navegador: nada abre sozinho.
+    lerBilhete().then(function (doBilhete) {
+      if (doBilhete || modo) abrirMeuDia(doBilhete || modo);
+      else if (instalado) abrirMeuDia('tudo');
+    });
+    // de volta ao app: bilhete da notificação, ou os marcados se ficou mais de 30 min fora
+    var saiuEm = 0;
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') { saiuEm = Date.now(); return; }
+      lerBilhete().then(function (m) {
+        if (m) abrirMeuDia(m);
+        else if (instalado && saiuEm && Date.now() - saiuEm > 30 * 60000 && $('meu-dia').hidden) abrirMeuDia('tudo');
+      });
+    });
+    window.addEventListener('hashchange', function () { var m = modoDoEndereco(location.hash); if (m) abrirMeuDia(m); });
+    if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function (e) {
+      if (e.data && e.data.abrir) abrirMeuDia(e.data.abrir);
+    });
+    sincronizar();  // mantém o servidor em dia com o fuso e a trilha a cada visita
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
+})();

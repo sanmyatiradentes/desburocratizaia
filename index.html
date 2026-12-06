@@ -10,6 +10,11 @@
 <link rel="icon" type="image/svg+xml" href="/assets/simbolo.svg">
 <link rel="icon" type="image/png" sizes="512x512" href="/assets/simbolo-512.png">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DesburocratizaIA">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="DesburocratizaIA">
 <meta property="og:title" content="DesburocratizaIA — Burocracia mata propósito. E alimenta o crime.">
@@ -18,7 +23,7 @@
 <meta property="og:image" content="https://www.desburocratizaia.com.br/assets/simbolo-512.png">
 <meta property="og:locale" content="pt_BR">
 <meta name="twitter:card" content="summary">
-<link rel="stylesheet" href="/css/hoje.css?v=2">
+<link rel="stylesheet" href="/css/hoje.css?v=3">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&family=Montserrat:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -614,6 +619,7 @@ footer a:hover{text-decoration:underline}
       <a href="#sobre">Quem sou eu</a>
       <a href="#ferramenta" class="nav-cta">Usar Agora</a>
     </div>
+    <button class="nav-instalar btn-instalar" hidden title="Instalar o app">📲 <span>Instalar app</span></button>
     <a href="#ferramenta" class="nav-cta-mobile">Usar agora</a>
     <button class="nav-toggle" id="nav-toggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="nav-links"><span></span><span></span><span></span></button>
   </div>
@@ -684,6 +690,11 @@ footer a:hover{text-decoration:underline}
     <div class="hj-extra" style="margin-bottom:1.25rem">
       <button class="hj-btn" id="hj-ouvir-dia">Ouvir o dia</button>
       <span id="hoje-seq"></span>
+    </div>
+    <div class="hj-app">
+      <button class="btn-primary" id="hj-meu-dia">▶ Ver meu dia em telas</button>
+      <button class="hj-btn" data-lb-abrir="1">🔔 Receber meu dia</button>
+      <button class="hj-btn btn-instalar" hidden>📲 Instalar o app no celular</button>
     </div>
     <div class="hj-grade">
       <article class="hj-card principal" id="card-leitura"></article>
@@ -894,6 +905,7 @@ footer a:hover{text-decoration:underline}
         <li class="lgpd-item"><h4>Quem é a controladora</h4><p>Sanmya Beatriz Tiradentes Leite, pessoa física (CPF informado mediante solicitação). Iniciativa pessoal — não é serviço de nenhum órgão público.</p></li>
         <li class="lgpd-item"><h4>O que é tratado e o que não é guardado</h4><p>Apenas o que você envia (texto, documento, imagem ou áudio), repassado pelo servidor da ferramenta ao Google Gemini para gerar a resposta. <strong>Não armazenamos conversas, perguntas, documentos nem dados de identificação</strong> — cada sessão é temporária. A hospedagem (Vercel) pode registrar IP, data e hora de acesso, conforme a <a href="https://vercel.com/legal/privacy-policy" target="_blank" rel="noopener">política dela</a>.</p></li>
         <li class="lgpd-item"><h4>Google Gemini como processador</h4><p>As respostas são geradas pela API do Google Gemini Flash-Lite, que, pelos seus termos, não usa dados enviados via API para treinar modelos. Veja a <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Política de Privacidade do Google</a> e os <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener">Termos da API Gemini</a>.</p></li>
+        <li class="lgpd-item"><h4>Lembretes no celular (opcional)</h4><p>Se você ligar os lembretes, guardamos só o endereço de entrega de notificações do seu aparelho, os horários escolhidos, o fuso horário e a trilha com o passo em que você está, <strong>sem nome, e-mail ou telefone</strong>, num banco de dados (Turso) no Brasil. Desligar os lembretes apaga tudo. O áudio dos cartões é gravado uma vez com voz sintética do Google e não usa nada seu.</p></li>
         <li class="lgpd-item"><h4>Seus direitos (LGPD, Art. 18)</h4><p>Como nada fica retido, não há dados pessoais a acessar, corrigir ou excluir. Dúvidas sobre privacidade: <a href="mailto:sanmyatiradentes@gmail.com">sanmyatiradentes@gmail.com</a> — e-mail usado só para isso, nunca para marketing.</p></li>
         <li class="lgpd-item"><h4>Não envie dados sensíveis</h4><p>Evite CPF, nomes de investigados, dados de vítimas ou informações sigilosas. Formule a situação de forma genérica ou hipotética — a orientação é a mesma.</p></li>
       </ol>
@@ -1535,7 +1547,41 @@ document.querySelectorAll('[data-drawer]').forEach(btn => btn.addEventListener('
 
 if(consentiu) verificarGemini();
 </script>
-<script src="/conteudo/diario.js?v=2" defer></script>
-<script src="/js/hoje.js?v=2" defer></script>
+<!-- LEMBRETES (js/notificacoes.js) -->
+<div class="ajuda-instalar" id="lembrete" hidden>
+  <div class="ajuda-caixa lb-caixa" id="lembrete-caixa"></div>
+</div>
+
+<!-- SEU DIA EM CARTÕES (ao abrir o app e ao tocar na notificação), no estilo dos parabéns do Integra -->
+<div class="meu-dia" id="meu-dia" hidden role="dialog" aria-modal="true" aria-label="Seu dia no DesburocratizaIA">
+  <div class="md-janela">
+    <div class="md-topo">
+      <img src="/assets/simbolo.svg" alt="" width="34" height="34">
+      <div class="md-pontos" id="md-pontos"></div>
+      <button class="md-fechar" data-md-fechar="1" aria-label="Fechar">×</button>
+    </div>
+    <div class="md-trilho" id="md-trilho"></div>
+    <div class="md-rodape">
+      <button class="hj-btn discreto" data-md-ant="1" id="md-voltar">‹ Voltar</button>
+      <button class="btn-primary" data-md-prox="1" id="md-proximo">Próximo</button>
+    </div>
+  </div>
+</div>
+
+<div class="ajuda-instalar" id="ajuda-instalar" hidden>
+  <div class="ajuda-caixa">
+    <img src="/assets/icone-192.png" alt="" width="56" height="56">
+    <h3>Instale o DesburocratizaIA</h3>
+    <p><b>iPhone (Safari):</b> toque em <b>Compartilhar</b> <span aria-hidden="true">⬆️</span> e depois em <b>Adicionar à Tela de Início</b>.</p>
+    <p><b>Android (Chrome):</b> toque no menu <b>⋮</b> e depois em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</p>
+    <button class="btn-primary" data-fechar-ajuda="1">Entendi</button>
+  </div>
+</div>
+
+<script src="/conteudo/diario.js?v=3" defer></script>
+<script src="/conteudo/audios.js?v=3" defer></script>
+<script src="/js/hoje.js?v=3" defer></script>
+<script src="/js/notificacoes.js?v=3" defer></script>
+<script src="/js/app.js?v=3"></script>
 </body>
 </html>

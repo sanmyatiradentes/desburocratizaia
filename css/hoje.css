@@ -99,3 +99,68 @@
   .hj-card{padding:1.3rem 1.15rem 1.1rem}
   .tr-detalhe{padding:1.4rem 1.1rem}
 }
+
+/* APP NO CELULAR: botões de instalar e de receber o dia */
+.hj-app{display:flex;gap:.5rem;flex-wrap:wrap;margin:0 0 1.25rem}
+.btn-instalar[hidden]{display:none!important}
+.nav-instalar{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:#fff;border-radius:6px;padding:.4rem .7rem;font-family:inherit;font-size:.8rem;cursor:pointer;margin-right:.4rem}
+@media (max-width:600px){.nav-instalar span{display:none}}
+
+/* AJUDA PARA INSTALAR (iPhone) E PAINEL DOS LEMBRETES */
+.ajuda-instalar{position:fixed;inset:0;z-index:400;background:rgba(16,18,35,.6);display:flex;align-items:flex-end;justify-content:center;padding:1rem}
+.ajuda-instalar[hidden]{display:none}
+.ajuda-caixa{background:#fff;border-radius:18px;padding:1.5rem;max-width:420px;width:100%;text-align:center;margin-bottom:env(safe-area-inset-bottom)}
+.ajuda-caixa img{border-radius:14px;margin-bottom:.6rem}
+.ajuda-caixa h3{font-family:var(--serif);font-size:1.45rem;color:var(--marinho);margin-bottom:.6rem}
+.ajuda-caixa p{font-size:.88rem;line-height:1.6;color:var(--muted);margin-bottom:.6rem;text-align:left}
+.ajuda-caixa .btn-primary{margin-top:.4rem;justify-content:center;width:100%}
+.lb-caixa{position:relative;max-height:calc(100dvh - 2rem);overflow-y:auto}
+.lb-sub{font-size:.86rem!important}
+.lb-aviso{background:#fff7e6;border:1px solid #f5d38a;border-radius:10px;padding:.7rem .8rem;font-size:.84rem!important}
+.lb-bloco{text-align:left;border:1px solid rgba(195,169,90,.35);border-radius:12px;padding:.8rem .85rem .5rem;margin:.7rem 0;background:#fff}
+.lb-liga{display:flex;align-items:center;gap:.5rem;font-size:.95rem;color:var(--marinho);cursor:pointer}
+.lb-liga input{accent-color:var(--red);width:20px;height:20px}
+.lb-expl{font-size:.8rem!important;margin:.2rem 0 .1rem!important}
+.lb-campo{display:flex;flex-direction:column;gap:.3rem;text-align:left;font-size:.78rem;font-weight:600;color:var(--marinho);margin:.6rem 0}
+.lb-campo input,.lb-campo select{font:inherit;font-size:16px;font-weight:400;padding:.6rem .7rem;border:1.5px solid var(--border);border-radius:10px;background:#fff;color:var(--ink);max-width:100%}
+.lb-estado{font-weight:600;color:var(--marinho)!important;text-align:center!important;margin:.8rem 0 .4rem!important}
+.lb-estado.erro{color:#b42318!important}
+.lb-botoes{display:flex;flex-direction:column;gap:.5rem}
+.lb-botoes .btn-primary,.lb-botoes .hj-btn{justify-content:center;width:100%}
+.lb-priv{font-size:.72rem!important;margin-top:.8rem!important}
+
+/* SEU DIA EM CARTÕES — janela sobre o véu, como os parabéns do Integra */
+body.md-aberto{overflow:hidden}
+.meu-dia{position:fixed;inset:0;z-index:500;background:rgba(16,18,35,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+.meu-dia[hidden]{display:none}
+.md-janela{background:#fff;border-radius:18px;border-top:5px solid var(--gold);width:100%;max-width:460px;max-height:calc(100dvh - 32px);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.3);animation:md-sobe .45s cubic-bezier(.2,1.4,.4,1)}
+@keyframes md-sobe{from{transform:translateY(30px) scale(.9);opacity:0}}
+.md-topo{display:flex;align-items:center;gap:.7rem;padding:.8rem .9rem .5rem}
+.md-topo img{border-radius:9px;flex-shrink:0}
+.md-pontos{flex:1;display:flex;justify-content:center;gap:6px;flex-wrap:wrap}
+.md-pontos span{width:8px;height:8px;border-radius:50%;background:#e4dfd0;transition:background .2s,transform .2s}
+.md-pontos span.ativo{background:var(--gold-dark);transform:scale(1.25)}
+.md-fechar{background:none;border:none;color:var(--muted);font-size:1.8rem;line-height:1;cursor:pointer;padding:0 .2rem}
+.md-trilho{flex:1;min-height:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.md-trilho::-webkit-scrollbar{display:none}
+.md-card{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;overflow-y:auto;overscroll-behavior-y:contain;padding:.3rem 1.3rem 1rem;min-width:0}
+.md-card p{font-size:.93rem;line-height:1.7;margin-bottom:.8rem}
+.md-card .btn-primary{width:100%;justify-content:center;margin:.4rem 0}
+.md-card .hj-btn{width:100%;margin-top:.3rem}
+.md-card .hj-btn + .hj-btn{margin-top:.4rem}
+.md-capa{text-align:center;padding:1.2rem 0 .4rem}
+.md-capa img{border-radius:16px;margin-bottom:.8rem}
+.md-capa h2{font-family:var(--serif);font-size:1.7rem;color:var(--marinho);line-height:1.2;margin-bottom:.7rem}
+.md-data{font-size:.72rem!important;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--gold-dark)!important;margin-bottom:.3rem!important}
+.md-dica{font-weight:600;color:var(--gold-dark)!important}
+.md-rodape{display:flex;gap:.5rem;padding:.7rem .9rem calc(.8rem + env(safe-area-inset-bottom));border-top:1px solid var(--border)}
+.md-rodape .btn-primary{flex:1;justify-content:center}
+.md-rodape .hj-btn[hidden]{display:none}
+.md-ouvir{float:right;width:auto!important;margin:0 0 .4rem .6rem!important;padding:.3rem .75rem!important;font-size:.75rem!important}
+.md-ouvir.falando{background:var(--marinho);color:#fff;border-color:var(--marinho)}
+.md-sugestao{display:flex;flex-direction:column;gap:.25rem;text-align:left;border:1px solid rgba(195,169,90,.35);border-radius:12px;padding:.75rem .85rem;margin:.6rem 0;background:var(--off)}
+.md-sugestao b{font-family:var(--serif);font-size:1.08rem;color:var(--marinho)}
+.md-sugestao span{font-size:.84rem;color:var(--muted);line-height:1.5}
+.md-sugestao .hj-btn{align-self:flex-start;width:auto!important;margin-top:.3rem}
+.md-sugestao.ativa{border-color:var(--gold);background:#fff}
+.md-capa img,.ajuda-caixa img{display:block;margin-left:auto;margin-right:auto}

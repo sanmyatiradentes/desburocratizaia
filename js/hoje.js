@@ -211,6 +211,11 @@
   // --- Trilhas de 21 dias ---
 
   function estadoTrilhas() { return ler('dbia_trilhas', {}); }
+  // Avisa js/notificacoes.js (lembrete da trilha e cartões do dia) a cada mudança.
+  function salvarTrilhas(est) {
+    gravar('dbia_trilhas', est);
+    document.dispatchEvent(new CustomEvent('dbia:trilhas', {detail: {deHoje: true}}));
+  }
 
   // Índice do dia em foco: o que foi feito hoje, senão o próximo a fazer (ou o último, se concluída).
   function diaAtualTrilha(s) {
@@ -239,7 +244,7 @@
   function abrirTrilha(id) {
     var t = C.trilhas.filter(function (x) { return x.id === id; })[0];
     var est = estadoTrilhas(), s = est[id];
-    if (!s) { s = est[id] = {inicio: chaveData(hojeLocal()), feitos: []}; gravar('dbia_trilhas', est); renderTrilhas(); }
+    if (!s) { s = est[id] = {inicio: chaveData(hojeLocal()), feitos: []}; salvarTrilhas(est); renderTrilhas(); }
     var feitos = s.feitos.length;
     var jaFezHoje = s.feitos.indexOf(chaveData(hojeLocal())) !== -1;
     var atual = diaAtualTrilha(s);
@@ -280,7 +285,7 @@
     var hoje = chaveData(hojeLocal());
     if (!s || s.feitos.indexOf(hoje) !== -1 || s.feitos.length >= 21) return;
     s.feitos.push(hoje);
-    gravar('dbia_trilhas', est);
+    salvarTrilhas(est);
     renderTrilhas();
     abrirTrilha(id);
   }
@@ -302,7 +307,7 @@
     else if (b.dataset.fechar) $('tr-detalhe').classList.remove('aberto');
     else if (b.dataset.recomecar) {
       if (!confirm('Recomeçar esta trilha do dia 1? O progresso atual será zerado.')) return;
-      var est = estadoTrilhas(); delete est[b.dataset.recomecar]; gravar('dbia_trilhas', est);
+      var est = estadoTrilhas(); delete est[b.dataset.recomecar]; salvarTrilhas(est);
       renderTrilhas(); abrirTrilha(b.dataset.recomecar);
     }
     else if (b.dataset.perguntaTrilha) {
@@ -311,6 +316,9 @@
       perguntar('Estou na trilha "' + t.nome + '", dia ' + (i + 1) + ': "' + t.dias[i].titulo + '". Como faço isso bem na minha realidade? ');
     }
   });
+
+  // Trilha começada pelos cartões do dia: atualiza a lista desta seção.
+  document.addEventListener('dbia:trilhas', function (e) { if (!e.detail || !e.detail.deHoje) renderTrilhas(); });
 
   function iniciar() {
     var seq = registrarVisita();

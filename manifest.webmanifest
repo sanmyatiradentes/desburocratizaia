@@ -1,0 +1,20 @@
+{
+  "name": "DesburocratizaIA — desburocratizar o serviço público",
+  "short_name": "DesburocratizaIA",
+  "description": "Leitura, ferramenta e lei do dia, trilhas de 21 dias e um assistente para simplificar o serviço público com base na lei.",
+  "lang": "pt-BR",
+  "start_url": "/?app=1",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F8F7F4",
+  "theme_color": "#101223",
+  "icons": [
+    { "src": "/assets/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/assets/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Seu dia", "url": "/?app=1#hoje" },
+    { "name": "Trilhas", "url": "/?app=1#trilhas" },
+    { "name": "Perguntar à IA", "url": "/?app=1#ferramenta" }
+  ]
+}

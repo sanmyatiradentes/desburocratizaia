@@ -74,7 +74,9 @@ base = {
     "leis": [{k: l[k] for k in ("norma", "dispositivo", "o_que_diz", "limite", "link")} for l in dados["leis"]],
     "leituras_lei": [{k: l[k] for k in ("tema", "fonte", "ideia", "link")} for l in dados["leituras"] if l.get("link")],
     "ferramentas": dados["ferramentas"],
-    "trilhas": [{k: t[k] for k in ("nome", "subtitulo")} for t in dados["trilhas"]],
+    # id e títulos dos dias também servem às notificações (api/_lib/push.js)
+    "trilhas": [{"id": t["id"], "nome": t["nome"], "subtitulo": t["subtitulo"],
+                 "dias": [d["titulo"] for d in t["dias"]]} for t in dados["trilhas"]],
     "leituras": [{k: l[k] for k in ("tema", "eixo", "fonte", "ideia", "pratica")} for l in dados["leituras"]],
 }
 (PASTA.parent / "api" / "base.json").write_text(json.dumps(base, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
