@@ -164,3 +164,7 @@ body.md-aberto{overflow:hidden}
 .md-sugestao .hj-btn{align-self:flex-start;width:auto!important;margin-top:.3rem}
 .md-sugestao.ativa{border-color:var(--gold);background:#fff}
 .md-capa img,.ajuda-caixa img{display:block;margin-left:auto;margin-right:auto}
+/* janelas com folga das bordas e da área do relógio/bateria (app instalado), como na InspireIA */
+.meu-dia,.ajuda-instalar{padding:calc(env(safe-area-inset-top) + 28px) 18px calc(env(safe-area-inset-bottom) + 28px)}
+.md-janela{max-height:100%;max-width:440px}
+.lb-caixa,.ajuda-caixa{max-height:100%}
