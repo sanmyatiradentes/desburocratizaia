@@ -168,3 +168,10 @@ body.md-aberto{overflow:hidden}
 .meu-dia,.ajuda-instalar{padding:calc(env(safe-area-inset-top) + 28px) 18px calc(env(safe-area-inset-bottom) + 28px)}
 .md-janela{max-height:100%;max-width:440px}
 .lb-caixa,.ajuda-caixa{max-height:100%}
+/* Ouvir tudo + Compartilhar (como na InspireIA) */
+.md-tudo{flex-shrink:0;width:auto!important;margin:0!important;padding:.35rem .75rem!important;font-size:.75rem!important}
+.md-tudo.falando{background:var(--marinho);color:#fff;border-color:var(--marinho)}
+.md-topo .md-pontos{min-width:0;flex-wrap:wrap}
+.md-acoes{display:flex;justify-content:flex-end;gap:.4rem;margin-bottom:.3rem}
+.md-acoes .hj-btn{width:auto!important;margin:0!important;padding:.3rem .75rem!important;font-size:.75rem!important}
+.md-ouvir{float:none!important}

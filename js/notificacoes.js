@@ -128,19 +128,24 @@
     if (falando) { falando.textContent = '🎧 Ouvir'; falando.classList.remove('falando'); }
     falando = null;
   }
-  function ouvirCartao(botao) {
+  var elAudio = null;  // um só tocador, reaproveitado: o iPhone bloqueia tocadores novos fora do toque
+  function obterAudio() { if (!elAudio) elAudio = new Audio(); return elAudio; }
+  // aoTerminar: usado pelo "Ouvir tudo" para seguir ao próximo cartão
+  function ouvirCartao(botao, aoTerminar) {
     var era = falando === botao;
+    if (!aoTerminar) pararTudo();  // tocar no Ouvir de um cartão interrompe o "Ouvir tudo"
     pararFala();
     if (era) return;
     var url = urlAudio(botao.dataset.mdOuvir);
-    if (!url) { vozDoAparelho(botao); return; }
-    tocador = new Audio(url);
+    if (!url) { vozDoAparelho(botao, aoTerminar); return; }
+    tocador = obterAudio();
+    tocador.src = url;
     falando = botao; botao.textContent = '⏹ Parar'; botao.classList.add('falando');
-    tocador.onended = function () { if (falando === botao) pararFala(); };
-    tocador.onerror = function () { pararFala(); vozDoAparelho(botao); };  // sem internet: voz do celular
-    tocador.play().catch(function () { pararFala(); vozDoAparelho(botao); });
+    tocador.onended = function () { if (falando === botao) { pararFala(); if (aoTerminar) aoTerminar(); } };
+    tocador.onerror = function () { pararFala(); vozDoAparelho(botao, aoTerminar); };  // sem internet: voz do celular
+    tocador.play().catch(function () { pararFala(); vozDoAparelho(botao, aoTerminar); });
   }
-  function vozDoAparelho(botao) {
+  function vozDoAparelho(botao, aoTerminar) {
     if (!('speechSynthesis' in window)) { alert('Seu aparelho não tem leitura em voz alta.'); return; }
     var copia = botao.closest('.md-card').cloneNode(true);
     [].forEach.call(copia.querySelectorAll('button, .tr-msg'), function (x) { x.remove(); });
@@ -152,10 +157,131 @@
       var u = new SpeechSynthesisUtterance(f);
       u.lang = 'pt-BR'; u.rate = 0.98;
       if (voz) u.voice = voz;
-      if (i === frases.length - 1) u.onend = function () { if (falando === botao) pararFala(); };
+      if (i === frases.length - 1) u.onend = function () { if (falando === botao) { pararFala(); if (aoTerminar) aoTerminar(); } };
       speechSynthesis.speak(u);
     });
   }
+  if ('speechSynthesis' in window) speechSynthesis.getVoices();
+
+  // "Ouvir tudo": lê os cartões em sequência, a partir do que está na tela, passando sozinho.
+  var tudoAtivo = false;
+  function botaoTudo(ativo) {
+    var b = $('md-tudo');
+    if (b) { b.textContent = ativo ? '⏹ Parar' : '🎧 Ouvir tudo'; b.classList.toggle('falando', ativo); }
+  }
+  function pararTudo() { if (tudoAtivo) { tudoAtivo = false; botaoTudo(false); } }
+  function ouvirTudo() {
+    if (tudoAtivo) { pararTudo(); pararFala(); return; }
+    var botoes = [].slice.call(document.querySelectorAll('#md-trilho [data-md-ouvir]'));
+    if (!botoes.length) return;
+    var cards = [].slice.call(document.querySelectorAll('#md-trilho .md-card'));
+    var inicio = cartaoAtual(), i = 0;
+    while (i < botoes.length && cards.indexOf(botoes[i].closest('.md-card')) < inicio) i++;
+    if (i >= botoes.length) i = 0;
+    tudoAtivo = true; botaoTudo(true);
+    (function seguir() {
+      if (!tudoAtivo || $('meu-dia').hidden) return;
+      if (i >= botoes.length) { pararTudo(); return; }
+      var b = botoes[i++], t = $('md-trilho');
+      t.scrollTo({left: cards.indexOf(b.closest('.md-card')) * t.clientWidth, behavior: 'smooth'});
+      ouvirCartao(b, seguir);
+    })();
+  }
+
+  // ---------- Compartilhar no story (Instagram) ou status (WhatsApp) ----------
+  // Monta uma imagem 1080×1920 com a mensagem do cartão e abre o compartilhamento do celular.
+
+  function dadosDaChave(chave) {
+    var p = chave.split(':'), i = Number(p[p.length - 1]);
+    if (p[0] === 'lt') { var lt = C.leituras[i]; return {tag: 'LEITURA DO DIA · ' + String(lt.eixo).toUpperCase(), titulo: lt.tema, texto: lt.frase || lt.pratica, rodape: lt.fonte, italico: !!lt.frase}; }
+    if (p[0] === 'fer') { var f = C.ferramentas[i]; return {tag: 'FERRAMENTA DO DIA', titulo: f.nome, texto: f.em_uma_frase, rodape: f.origem}; }
+    if (p[0] === 'lei') { var l = C.leis[i]; return {tag: 'A LEI A SEU FAVOR', titulo: l.norma, texto: l.o_que_diz, rodape: l.dispositivo}; }
+    if (p[0] === 'tri') {
+      var t = C.trilhas.filter(function (x) { return x.id === p[1]; })[0], dia = t.dias[i];
+      return {tag: 'TRILHA · ' + t.nome.toUpperCase(), titulo: 'Dia ' + (i + 1) + ': ' + dia.titulo, texto: dia.acao, rodape: '21 dias para desburocratizar um hábito'};
+    }
+    return null;
+  }
+
+  function quebrar(ctx, texto, largura) {
+    var palavras = String(texto).split(/\s+/), linhas = [], linha = '';
+    palavras.forEach(function (w) {
+      var teste = linha ? linha + ' ' + w : w;
+      if (ctx.measureText(teste).width > largura && linha) { linhas.push(linha); linha = w; } else linha = teste;
+    });
+    if (linha) linhas.push(linha);
+    return linhas;
+  }
+
+  function carregarImagem(src) {
+    return new Promise(function (ok) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = function () { ok(null); }; im.src = src; });
+  }
+
+  var SERIF = '"Playfair Display", Georgia, serif', SANS = '"Montserrat", Arial, sans-serif', OURO = '#C9A84C';
+  async function imagemStory(dados) {
+    var W = 1080, H = 1920, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var ctx = cv.getContext('2d');
+    try { await Promise.all([document.fonts.load('700 80px "Playfair Display"'), document.fonts.load('italic 600 70px "Playfair Display"'),
+      document.fonts.load('800 60px "Montserrat"'), document.fonts.load('600 40px "Montserrat"'), document.fonts.load('400 40px "Montserrat"')]); } catch (e) {}
+    var g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, '#0B0D1A'); g.addColorStop(0.55, '#101223'); g.addColorStop(1, '#1F2547');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // faixa dourada no topo e moldura fina, como nos cartões do site
+    ctx.fillStyle = OURO; ctx.fillRect(0, 0, W, 14);
+    ctx.strokeStyle = 'rgba(201,168,76,.22)'; ctx.lineWidth = 3; ctx.strokeRect(50, 80, W - 100, H - 160);
+    var logo = await carregarImagem('/assets/icone-192.png');
+    if (logo) ctx.drawImage(logo, 90, 150, 120, 120);
+    ctx.textBaseline = 'middle'; ctx.font = '800 56px ' + SANS;
+    ctx.fillStyle = '#fff'; ctx.fillText('Desburocratiza', 235, 212); var w = ctx.measureText('Desburocratiza').width;
+    ctx.fillStyle = OURO; ctx.fillText('IA', 235 + w, 212);
+    var M = 110, L = W - 2 * M;
+    ctx.textBaseline = 'alphabetic';
+    var tam = dados.italico ? 66 : 54;
+    function bloco(y, desenhar) {
+      ctx.fillStyle = OURO; ctx.font = '700 32px ' + SANS;
+      quebrar(ctx, dados.tag, L).forEach(function (ln) { if (desenhar) ctx.fillText(ln, M, y); y += 46; });
+      y += 30;
+      if (dados.titulo) {
+        ctx.fillStyle = '#fff'; ctx.font = '700 76px ' + SERIF;
+        quebrar(ctx, dados.titulo, L).forEach(function (ln) { if (desenhar) ctx.fillText(ln, M, y + 56); y += 92; });
+        y += 60;
+      }
+      ctx.font = (dados.italico ? 'italic 600 ' + tam + 'px ' + SERIF : '400 ' + tam + 'px ' + SANS);
+      ctx.fillStyle = 'rgba(255,255,255,.93)';
+      quebrar(ctx, dados.texto, L).forEach(function (ln) { if (desenhar) ctx.fillText(ln, M, y + tam); y += tam * 1.45; });
+      if (dados.rodape) {
+        y += 40; ctx.fillStyle = OURO; ctx.font = '600 34px ' + SANS;
+        quebrar(ctx, dados.rodape, L).forEach(function (ln) { if (desenhar) ctx.fillText(ln, M, y + 34); y += 48; });
+      }
+      return y;
+    }
+    var TOPO = 380, BASE = 1600;
+    while (tam > 30 && bloco(0, false) > BASE - TOPO) tam -= 2;
+    var altura = bloco(0, false);
+    bloco(TOPO + Math.max(0, (BASE - TOPO - altura) / 2), true);  // centralizado na altura
+    ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = '600 36px ' + SANS; ctx.textAlign = 'center';
+    ctx.fillText('desburocratizaia.com.br', W / 2, 1760);
+    return new Promise(function (ok) { cv.toBlob(ok, 'image/png'); });
+  }
+
+  window.dbiaCompartilhar = async function (chave, botao) {
+    var dados = dadosDaChave(chave);
+    if (!dados) return;
+    var rotulo = botao ? botao.textContent : '';
+    if (botao) { botao.disabled = true; botao.textContent = '⏳ Preparando…'; }
+    try {
+      var blob = await imagemStory(dados);
+      var arquivo = new File([blob], 'desburocratizaia-' + chave.replace(/:/g, '-') + '.png', {type: 'image/png'});
+      if (navigator.canShare && navigator.canShare({files: [arquivo]})) {
+        await navigator.share({files: [arquivo], title: 'DesburocratizaIA', text: 'desburocratizaia.com.br'});
+      } else {  // computador: baixa a imagem
+        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = arquivo.name;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+      }
+    } catch (e) { /* a pessoa fechou o compartilhamento */ }
+    if (botao) { botao.disabled = false; botao.textContent = rotulo; }
+  };
 
   // ---------- Notificações ----------
 
@@ -339,7 +465,9 @@
     // botão 🎧 Ouvir no topo de cada cartão de conteúdo (não na capa nem no encerramento)
     cards = cards.map(function (c) {
       var k = /^<!--k:([^>]+)-->/.exec(c);
-      return /^<div class="md-capa/.test(c) ? c : '<button class="hj-btn md-ouvir" data-md-ouvir="' + (k ? esc(k[1]) : '1') + '">🎧 Ouvir</button>' + c;
+      if (/^<div class="md-capa/.test(c)) return c;
+      return '<div class="md-acoes"><button class="hj-btn md-ouvir" data-md-ouvir="' + (k ? esc(k[1]) : '1') + '">🎧 Ouvir</button>' +
+        (k ? '<button class="hj-btn md-compartilhar" data-compartilhar-chave="' + esc(k[1]) + '">📤 Compartilhar</button>' : '') + '</div>' + c;
     });
     cards.push('<div class="md-capa"><h2>Uma exigência a menos já é um avanço</h2><p>Quer aplicar o que leu hoje a um processo do seu setor?</p>' +
       '<button class="btn-primary" data-md-chat="1">Perguntar ao DesburocratizaIA</button>' +
@@ -349,6 +477,7 @@
 
   var modoAberto = 'tudo';
   function abrirMeuDia(modo, manterPosicao) {
+    if (manterPosicao !== true) pararTudo();
     pararFala();
     modoAberto = ['leitura', 'ferramenta', 'lei', 'trilha', 'trilhas'].indexOf(modo) !== -1 ? modo : 'tudo';
     var pos = manterPosicao === true ? cartaoAtual() : 0;
@@ -383,6 +512,7 @@
     return w ? Math.round(t.scrollLeft / w) : 0;
   }
   function fecharMeuDia() {
+    pararTudo();
     pararFala();
     $('meu-dia').hidden = true;
     document.body.classList.remove('md-aberto');
@@ -440,6 +570,9 @@
     else if (b.dataset.mdProx) { if (cartaoAtual() >= $('md-pontos').children.length - 1) fecharMeuDia(); else irPara(1); }
     else if (b.dataset.mdChat) { fecharMeuDia(); if (typeof window.preencher === 'function') window.preencher(''); else location.hash = '#ferramenta'; }
     else if (b.dataset.mdOuvir) ouvirCartao(b);
+    else if (b.dataset.compartilharChave) dbiaCompartilhar(b.dataset.compartilharChave, b);
+    else if (b.id === 'md-tudo') ouvirTudo();
+    else if (b.id === 'hj-ouvir-tudo') { abrirMeuDia('tudo'); ouvirTudo(); }
     else if (b.dataset.mdListaTrilhas) abrirMeuDia('trilhas');
     else if (b.dataset.mdComecar) {
       escolherTrilha(b.dataset.mdComecar);

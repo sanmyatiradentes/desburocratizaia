@@ -301,7 +301,12 @@
     else if (b.id === 'hj-ouvir-dia') falar(roteiro('dia'), b);
     else if (b.dataset.ouvir) falar(roteiro(b.dataset.ouvir), b);
     else if (b.dataset.perguntar) perguntar(textoPergunta(b.dataset.perguntar));
-    else if (b.dataset.compartilhar) compartilhar(b.dataset.compartilhar);
+    else if (b.dataset.compartilhar) {  // imagem de story montada em js/notificacoes.js; sem ela, texto
+      var n = conteudoAtual().n, q = b.dataset.compartilhar;
+      var lst = {leitura: ['lt', C.leituras], ferramenta: ['fer', C.ferramentas], lei: ['lei', C.leis]}[q];
+      if (window.dbiaCompartilhar && lst) dbiaCompartilhar(lst[0] + ':' + (((n % lst[1].length) + lst[1].length) % lst[1].length), b);
+      else compartilhar(q);
+    }
     else if (b.dataset.trilha) abrirTrilha(b.dataset.trilha);
     else if (b.dataset.feito) marcarFeito(b.dataset.feito);
     else if (b.dataset.fechar) $('tr-detalhe').classList.remove('aberto');
