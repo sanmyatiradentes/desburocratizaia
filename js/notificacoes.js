@@ -218,22 +218,37 @@
   }
 
   var SERIF = '"Playfair Display", Georgia, serif', SANS = '"Montserrat", Arial, sans-serif', OURO = '#C9A84C';
-  async function imagemStory(dados) {
-    var W = 1080, H = 1920, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-    var ctx = cv.getContext('2d');
+  // Escreve uma linha justificada: distribui a sobra entre as palavras (última linha do parágrafo fica à esquerda).
+  function linhaJustificada(ctx, linha, x, y, largura, justificar) {
+    var palavras = linha.split(' ');
+    if (!justificar || palavras.length < 2) { ctx.fillText(linha, x, y); return; }
+    var soma = palavras.reduce(function (t, w) { return t + ctx.measureText(w).width; }, 0);
+    var espaco = (largura - soma) / (palavras.length - 1);
+    if (espaco > ctx.measureText(' ').width * 8) { ctx.fillText(linha, x, y); return; }  // só não estica linha curtíssima
+    palavras.forEach(function (w) { ctx.fillText(w, x, y); x += ctx.measureText(w).width + espaco; });
+  }
+  async function carregarFontes() {
     try { await Promise.all([document.fonts.load('700 80px "Playfair Display"'), document.fonts.load('italic 600 70px "Playfair Display"'),
       document.fonts.load('800 60px "Montserrat"'), document.fonts.load('600 40px "Montserrat"'), document.fonts.load('400 40px "Montserrat"')]); } catch (e) {}
+  }
+  // fundo da marca: azul-marinho, faixa dourada, moldura fina, logo e nome
+  function fundoStory(ctx, W, H, logo) {
     var g = ctx.createLinearGradient(0, 0, W, H);
     g.addColorStop(0, '#0B0D1A'); g.addColorStop(0.55, '#101223'); g.addColorStop(1, '#1F2547');
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    // faixa dourada no topo e moldura fina, como nos cartões do site
     ctx.fillStyle = OURO; ctx.fillRect(0, 0, W, 14);
     ctx.strokeStyle = 'rgba(201,168,76,.22)'; ctx.lineWidth = 3; ctx.strokeRect(50, 80, W - 100, H - 160);
-    var logo = await carregarImagem('/assets/icone-192.png');
     if (logo) ctx.drawImage(logo, 90, 150, 120, 120);
-    ctx.textBaseline = 'middle'; ctx.font = '800 56px ' + SANS;
+    ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.font = '800 56px ' + SANS;
     ctx.fillStyle = '#fff'; ctx.fillText('Desburocratiza', 235, 212); var w = ctx.measureText('Desburocratiza').width;
     ctx.fillStyle = OURO; ctx.fillText('IA', 235 + w, 212);
+  }
+
+  async function imagemStory(dados) {
+    var W = 1080, H = 1920, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var ctx = cv.getContext('2d');
+    await carregarFontes();
+    fundoStory(ctx, W, H, await carregarImagem('/assets/icone-192.png'));
     var M = 110, L = W - 2 * M;
     ctx.textBaseline = 'alphabetic';
     var tam = dados.italico ? 66 : 54;
@@ -248,7 +263,8 @@
       }
       ctx.font = (dados.italico ? 'italic 600 ' + tam + 'px ' + SERIF : '400 ' + tam + 'px ' + SANS);
       ctx.fillStyle = 'rgba(255,255,255,.93)';
-      quebrar(ctx, dados.texto, L).forEach(function (ln) { if (desenhar) ctx.fillText(ln, M, y + tam); y += tam * 1.45; });
+      var lt = quebrar(ctx, dados.texto, L);
+      lt.forEach(function (ln, k) { if (desenhar) linhaJustificada(ctx, ln, M, y + tam, L, k < lt.length - 1); y += tam * 1.45; });
       if (dados.rodape) {
         y += 40; ctx.fillStyle = OURO; ctx.font = '600 34px ' + SANS;
         quebrar(ctx, dados.rodape, L).forEach(function (ln) { if (desenhar) ctx.fillText(ln, M, y + 34); y += 48; });
@@ -263,6 +279,91 @@
     ctx.fillText('desburocratizaia.com.br', W / 2, 1760);
     return new Promise(function (ok) { cv.toBlob(ok, 'image/png'); });
   }
+
+  // ---------- Texto completo: várias imagens de story numeradas (1/3, 2/3…) + o texto escrito ----------
+
+  function textoCompleto(chave) {
+    var p = chave.split(':'), i = Number(p[p.length - 1]), d;
+    if (p[0] === 'lt') { d = C.leituras[i]; return {tag: 'LEITURA DO DIA · ' + String(d.eixo).toUpperCase(), partes: [['titulo', d.tema], ['fonte', d.fonte],
+      ['texto', d.ideia], ['rotulo', 'NA PRÁTICA, HOJE'], ['texto', d.pratica], ['rotulo', 'PARA PENSAR'], ['frase', d.pergunta], ['frase', d.frase]]}; }
+    if (p[0] === 'fer') { d = C.ferramentas[i]; return {tag: 'FERRAMENTA DO DIA', partes: [['titulo', d.nome], ['fonte', d.origem],
+      ['frase', d.em_uma_frase], ['rotulo', 'COMO USAR']].concat(d.como_usar.map(function (x, k) { return ['texto', (k + 1) + '. ' + x]; }))
+      .concat([['rotulo', 'EXEMPLO'], ['texto', d.exemplo], ['rotulo', 'CUIDADO PARA NÃO ENGESSAR'], ['texto', d.armadilha]])}; }
+    if (p[0] === 'lei') { d = C.leis[i]; return {tag: 'A LEI A SEU FAVOR', link: d.link, partes: [['titulo', d.norma], ['fonte', d.dispositivo],
+      ['texto', d.o_que_diz], ['rotulo', 'COMO USAR'], ['texto', d.como_usar], ['rotulo', 'LIMITE'], ['texto', d.limite]]}; }
+    if (p[0] === 'tri') {
+      var t = C.trilhas.filter(function (x) { return x.id === p[1]; })[0]; d = t.dias[i];
+      return {tag: 'TRILHA · ' + t.nome.toUpperCase(), partes: [['titulo', 'Dia ' + (i + 1) + ' de 21: ' + d.titulo],
+        ['texto', d.acao], ['rotulo', 'POR QUÊ'], ['texto', d.por_que]]};
+    }
+    return null;
+  }
+
+  var ESTILO = {
+    titulo: {fonte: '700 70px ' + SERIF, cor: '#fff', alt: 84, antes: 0, depois: 26},
+    frase: {fonte: 'italic 600 46px ' + SERIF, cor: '#fff', alt: 62, antes: 10, depois: 24},
+    texto: {fonte: '400 38px ' + SANS, cor: 'rgba(255,255,255,.92)', alt: 56, antes: 6, depois: 22},
+    rotulo: {fonte: '700 30px ' + SANS, cor: OURO, alt: 44, antes: 24, depois: 6},
+    fonte: {fonte: '600 32px ' + SANS, cor: OURO, alt: 44, antes: 0, depois: 24},
+  };
+
+  async function imagensTextoCompleto(dados) {
+    var W = 1080, H = 1920, M = 110, L = W - 2 * M, TOPO = 400, BASE = 1660;
+    await carregarFontes();
+    var med = document.createElement('canvas').getContext('2d');
+    // monta as linhas e divide em páginas
+    var paginas = [[]], y = TOPO;
+    dados.partes.forEach(function (parte) {
+      var st = ESTILO[parte[0]];
+      med.font = st.fonte;
+      var linhas = quebrar(med, parte[1], L);
+      y += st.antes;
+      linhas.forEach(function (ln, k) {
+        var extra = (parte[0] === 'rotulo' && k === 0) ? 1 : 0;  // rótulo não fica sozinho no fim da página
+        if (y + st.alt * (1 + extra) > BASE) { paginas.push([]); y = TOPO; }
+        paginas[paginas.length - 1].push({t: ln, st: st, y: y + st.alt * 0.8,
+          justo: (parte[0] === 'texto' || parte[0] === 'frase') && k < linhas.length - 1});
+        y += st.alt;
+      });
+      y += st.depois;
+    });
+    var logo = await carregarImagem('/assets/icone-192.png'), blobs = [];
+    for (var n = 0; n < paginas.length; n++) {
+      var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      var ctx = cv.getContext('2d');
+      fundoStory(ctx, W, H, logo);
+      if (paginas.length > 1) { ctx.textAlign = 'right'; ctx.font = '600 34px ' + SANS; ctx.fillStyle = 'rgba(255,255,255,.75)';
+        ctx.fillText((n + 1) + '/' + paginas.length, W - 110, 212); ctx.textAlign = 'left'; }
+      ctx.textBaseline = 'alphabetic'; ctx.fillStyle = OURO; ctx.font = '700 30px ' + SANS;
+      ctx.fillText(dados.tag + (n > 0 ? ' (continuação)' : ''), M, 340);
+      paginas[n].forEach(function (l) { ctx.font = l.st.fonte; ctx.fillStyle = l.st.cor; linhaJustificada(ctx, l.t, M, l.y, L, l.justo); });
+      ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = '600 36px ' + SANS; ctx.textAlign = 'center';
+      ctx.fillText(n < paginas.length - 1 ? 'continua →' : 'desburocratizaia.com.br', W / 2, 1760);
+      blobs.push(await new Promise(function (ok) { cv.toBlob(ok, 'image/png'); }));
+    }
+    return blobs;
+  }
+
+  window.dbiaCompartilharCompleto = async function (chave, botao) {
+    var dados = textoCompleto(chave);
+    if (!dados) return;
+    var rotulo = botao ? botao.textContent : '';
+    if (botao) { botao.disabled = true; botao.textContent = '⏳ Preparando…'; }
+    try {
+      var blobs = await imagensTextoCompleto(dados), base = 'desburocratizaia-' + chave.replace(/:/g, '-') + '-completo';
+      var arquivos = blobs.map(function (b, n) { return new File([b], base + '-' + (n + 1) + '.png', {type: 'image/png'}); });
+      var texto = dados.partes.map(function (p) { return p[1]; }).join('\n\n') + (dados.link ? '\n\nTexto oficial: ' + dados.link : '') + '\n\ndesburocratizaia.com.br';
+      if (navigator.canShare && navigator.canShare({files: arquivos})) {
+        await navigator.share({files: arquivos, title: 'DesburocratizaIA', text: texto});
+      } else {  // computador: baixa as imagens
+        arquivos.forEach(function (f) {
+          var a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name;
+          document.body.appendChild(a); a.click(); a.remove();
+        });
+      }
+    } catch (e) { /* a pessoa fechou o compartilhamento */ }
+    if (botao) { botao.disabled = false; botao.textContent = rotulo; }
+  };
 
   window.dbiaCompartilhar = async function (chave, botao) {
     var dados = dadosDaChave(chave);
@@ -467,7 +568,8 @@
       var k = /^<!--k:([^>]+)-->/.exec(c);
       if (/^<div class="md-capa/.test(c)) return c;
       return '<div class="md-acoes"><button class="hj-btn md-ouvir" data-md-ouvir="' + (k ? esc(k[1]) : '1') + '">🎧 Ouvir</button>' +
-        (k ? '<button class="hj-btn md-compartilhar" data-compartilhar-chave="' + esc(k[1]) + '">📤 Compartilhar</button>' : '') + '</div>' + c;
+        (k ? '<button class="hj-btn md-compartilhar" data-compartilhar-chave="' + esc(k[1]) + '">📤 Resumo</button>' +
+          '<button class="hj-btn md-compartilhar" data-completo-chave="' + esc(k[1]) + '">📄 Texto completo</button>' : '') + '</div>' + c;
     });
     cards.push('<div class="md-capa"><h2>Uma exigência a menos já é um avanço</h2><p>Quer aplicar o que leu hoje a um processo do seu setor?</p>' +
       '<button class="btn-primary" data-md-chat="1">Perguntar ao DesburocratizaIA</button>' +
@@ -571,6 +673,7 @@
     else if (b.dataset.mdChat) { fecharMeuDia(); if (typeof window.preencher === 'function') window.preencher(''); else location.hash = '#ferramenta'; }
     else if (b.dataset.mdOuvir) ouvirCartao(b);
     else if (b.dataset.compartilharChave) dbiaCompartilhar(b.dataset.compartilharChave, b);
+    else if (b.dataset.completoChave) dbiaCompartilharCompleto(b.dataset.completoChave, b);
     else if (b.id === 'md-tudo') ouvirTudo();
     else if (b.id === 'hj-ouvir-tudo') { abrirMeuDia('tudo'); ouvirTudo(); }
     else if (b.dataset.mdListaTrilhas) abrirMeuDia('trilhas');

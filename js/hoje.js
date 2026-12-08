@@ -71,9 +71,10 @@
 
   function botoes(qual, rotuloPergunta) {
     return '<div class="hj-botoes">' +
-      '<button class="hj-btn" data-ouvir="' + qual + '">Ouvir</button>' +
+      '<button class="hj-btn" data-ouvir="' + qual + '">🎧 Ouvir</button>' +
+      '<button class="hj-btn" data-compartilhar="' + qual + '">📤 Resumo</button>' +
+      '<button class="hj-btn" data-completo="' + qual + '">📄 Texto completo</button>' +
       '<button class="hj-btn" data-perguntar="' + qual + '">' + rotuloPergunta + '</button>' +
-      '<button class="hj-btn discreto" data-compartilhar="' + qual + '">Compartilhar</button>' +
     '</div>';
   }
 
@@ -166,7 +167,7 @@
     });
     if (ativo && botao) {
       botao.dataset.rotulo = botao.textContent;
-      botao.textContent = 'Parar';
+      botao.textContent = '⏹ Parar';
       botao.classList.add('falando');
     }
   }
@@ -301,10 +302,12 @@
     else if (b.id === 'hj-ouvir-dia') falar(roteiro('dia'), b);
     else if (b.dataset.ouvir) falar(roteiro(b.dataset.ouvir), b);
     else if (b.dataset.perguntar) perguntar(textoPergunta(b.dataset.perguntar));
-    else if (b.dataset.compartilhar) {  // imagem de story montada em js/notificacoes.js; sem ela, texto
-      var n = conteudoAtual().n, q = b.dataset.compartilhar;
+    else if (b.dataset.compartilhar || b.dataset.completo) {  // imagens de story montadas em js/notificacoes.js; sem elas, texto
+      var n = conteudoAtual().n, q = b.dataset.compartilhar || b.dataset.completo;
       var lst = {leitura: ['lt', C.leituras], ferramenta: ['fer', C.ferramentas], lei: ['lei', C.leis]}[q];
-      if (window.dbiaCompartilhar && lst) dbiaCompartilhar(lst[0] + ':' + (((n % lst[1].length) + lst[1].length) % lst[1].length), b);
+      var chave = lst && lst[0] + ':' + (((n % lst[1].length) + lst[1].length) % lst[1].length);
+      if (b.dataset.completo && window.dbiaCompartilharCompleto && lst) dbiaCompartilharCompleto(chave, b);
+      else if (window.dbiaCompartilhar && lst) dbiaCompartilhar(chave, b);
       else compartilhar(q);
     }
     else if (b.dataset.trilha) abrirTrilha(b.dataset.trilha);
