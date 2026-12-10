@@ -257,47 +257,57 @@ section{padding:clamp(3.5rem,8vw,5.5rem) var(--gutter)}
 .lgpd-item a{color:var(--gold);font-weight:600;overflow-wrap:anywhere}
 .dark .pol-data{margin:1.25rem 0 0;color:rgba(217,214,228,.5);font-size:.76rem}
 
-/* QUEM SOU EU */
-.sobre{background:#fff}
-.sobre-grid{display:grid;grid-template-columns:1fr 1.6fr;gap:4rem;align-items:start}
-.sobre-left{display:flex;flex-direction:column;gap:1.15rem}
-.sobre-foto-wrap{position:relative;border-radius:16px;overflow:hidden;box-shadow:var(--shadow-lg)}
-.sobre-foto-wrap img{width:100%;aspect-ratio:2/3;object-fit:cover}
-.sobre-foto-overlay{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(transparent,rgba(16,18,35,.94));padding:1.75rem 1.25rem 1rem}
-.sobre-foto-nome{font-family:var(--serif);font-size:1.25rem;font-weight:700;color:#fff}
-.sobre-foto-cargo{font-size:.76rem;color:var(--apoio);margin-top:.2rem}
-.sobre-logo-card{background:#fff;border-radius:12px;padding:.5rem 1rem;border:1px solid var(--border);display:flex;justify-content:center}
-.sobre-logo-card img{max-width:210px;width:100%}
-.sobre-credenciais{display:flex;flex-direction:column;gap:.4rem}
-.cred-item{
-  font-size:.8rem;font-weight:500;color:var(--ink);padding:.5rem .8rem;background:var(--off);
-  border-radius:6px;border-left:2px solid var(--gold);
+/* QUEM IDEALIZOU — cartão escuro no padrão do site */
+.idealizadora{background:#fff}
+.idealizadora .section-sub{margin-bottom:2rem}
+.ide-cartao{background:var(--grad);border:1px solid rgba(195,169,90,.28);border-radius:20px;overflow:hidden;box-shadow:var(--shadow-lg);color:#fff;max-width:980px;margin:0 auto}
+.ide-faixa{height:6px;background:linear-gradient(90deg,var(--gold-dark),var(--gold),#F1DFA8,var(--gold),var(--gold-dark))}
+.ide-apres{padding:1.75rem;display:flex;gap:1.75rem;align-items:center;flex-wrap:wrap;justify-content:center}
+.ide-foto{position:relative;flex:0 0 auto;width:210px;height:272px;border-radius:18px;border:4px solid #fff;
+  box-shadow:0 0 0 4px #fff,0 0 0 7px var(--gold),0 14px 32px rgba(0,0,0,.35);overflow:hidden;background:linear-gradient(135deg,var(--marinho),var(--violeta))}
+.ide-foto img{position:relative;z-index:1;width:100%;height:100%;object-fit:cover;object-position:center top}
+.ide-mono{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-weight:700;font-size:4.5rem;color:var(--gold)}
+.ide-texto{flex:1 1 320px;min-width:0}
+.ide-selo{display:inline-block;background:rgba(195,169,90,.14);border:1px solid rgba(195,169,90,.45);color:#F1DFA8;font-size:.75rem;font-weight:700;padding:.25rem .75rem;border-radius:999px;margin-bottom:.65rem}
+.ide-nome{font-family:var(--serif);font-size:clamp(1.4rem,3.4vw,1.75rem);font-weight:700;line-height:1.18;color:#fff}
+.ide-cargo{font-size:.92rem;font-weight:700;color:var(--gold);margin-top:.35rem}
+.ide-texto p{font-size:.92rem;line-height:1.75;color:rgba(217,214,228,.88);margin-top:.75rem;max-width:620px}
+.ide-move{padding:1rem 1.75rem .25rem;display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;border-top:1px solid var(--line-dark)}
+.ide-move-rot{font-size:.78rem;font-weight:700;color:var(--gold);margin-right:.15rem}
+.ide-chip{font-size:.78rem;font-weight:600;color:#fff;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:.3rem .7rem}
+.ide-corpo{padding:1rem 1.75rem 1.9rem}
+.ide-h3{font-size:.8rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#F1DFA8;margin:.6rem 0 .9rem}
+.ide-intro{font-size:.88rem;line-height:1.65;color:rgba(217,214,228,.85);margin:-.35rem 0 .9rem}
+.ide-intro strong{color:#fff}
+.ide-grade{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:.75rem}
+.ide-grade>li{display:flex}
+.ide-card{--ac:var(--gold);flex:1;display:flex;gap:.75rem;align-items:center;padding:.75rem .9rem;border-radius:12px;
+  background:rgba(255,255,255,.045);border:1px solid var(--line-dark);border-left:4px solid var(--ac)}
+.ide-l{--ac:#B4ACE0}
+.ide-r{--ac:#E0959D}
+.ide-ico{flex:0 0 auto;width:40px;height:40px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;font-size:1.2rem;
+  background:color-mix(in srgb,var(--ac) 18%,transparent)}
+.ide-cred{font-size:.84rem;font-weight:600;line-height:1.4;color:#F4F2FA}
+.ide-tag{display:inline-block;margin-left:.35rem;font-size:.6rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--noite);background:var(--ac);border-radius:999px;padding:.12rem .45rem;white-space:nowrap;vertical-align:middle}
+.ide-ferr{align-items:flex-start;text-decoration:none;transition:background .15s,transform .15s}
+.ide-ferr:hover{background:rgba(255,255,255,.08);transform:translateY(-1px)}
+.ide-ferr img{flex:0 0 auto;width:44px;height:44px;border-radius:10px;object-fit:contain;background:#fff;padding:3px}
+.ide-ferr>span{min-width:0}
+.ide-fn{display:block;font-size:.9rem;font-weight:700;color:#fff}
+.ide-fd{display:block;font-size:.8rem;line-height:1.45;color:rgba(217,214,228,.82);margin-top:.15rem}
+.ide-fu{display:block;font-size:.76rem;font-weight:700;color:var(--ac);margin-top:.3rem;overflow-wrap:anywhere}
+.ide-acao{margin-top:1.5rem;text-align:center}
+.ide-whats{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;background:var(--gold);color:var(--noite);font-weight:700;font-size:.95rem;
+  padding:.95rem 1.8rem;border-radius:8px;text-decoration:none;transition:all .2s}
+.ide-whats:hover{background:#D4BC74;transform:translateY(-1px);box-shadow:0 6px 18px rgba(195,169,90,.35)}
+@media (max-width:600px){
+  .ide-apres{padding:1.4rem 1.1rem;text-align:center}
+  .ide-texto p{text-align:left}
+  .ide-move{padding:1rem 1.1rem .25rem}
+  .ide-corpo{padding:1rem 1.1rem 1.5rem}
+  .ide-grade{grid-template-columns:1fr}
+  .ide-whats{width:100%}
 }
-.sobre-text h2{font-family:var(--serif);font-size:clamp(1.55rem,3.4vw,1.95rem);font-weight:700;color:var(--marinho);margin-bottom:1rem;line-height:1.22}
-.sobre-text h2 em{color:var(--gold-dark)}
-.sobre-text>p{font-size:.94rem;color:var(--muted);line-height:1.8;margin-bottom:1rem}
-
-.formacao{margin-top:1.5rem;border:1px solid var(--border);border-radius:12px;background:var(--off);overflow:hidden}
-.formacao summary{
-  list-style:none;cursor:pointer;padding:1rem 1.15rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;
-  font-size:.9rem;font-weight:700;color:var(--marinho);
-}
-.formacao summary::-webkit-details-marker{display:none}
-.formacao summary small{display:block;font-size:.74rem;font-weight:500;color:var(--muted);margin-top:.15rem}
-.formacao summary::after{content:'+';font-size:1.3rem;font-weight:400;color:var(--gold-dark);flex-shrink:0;transition:transform .2s}
-.formacao[open] summary::after{transform:rotate(45deg)}
-.formacao-body{padding:0 1.15rem 1.15rem}
-.form-grupo{font-size:.68rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--gold-dark);margin:.6rem 0 .5rem}
-.form-list{list-style:none;display:flex;flex-direction:column;gap:.4rem}
-.form-list li{
-  background:#fff;border:1px solid var(--border);border-radius:8px;padding:.6rem .85rem;
-  display:flex;justify-content:space-between;align-items:flex-start;gap:.75rem;
-}
-.form-list .fn{font-size:.8rem;font-weight:600;color:var(--ink);line-height:1.4}
-.form-list .fi{font-size:.72rem;color:var(--muted);margin-top:.15rem}
-.form-st{font-size:.6rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:.2rem .5rem;border-radius:4px;white-space:nowrap;flex-shrink:0}
-.st-ok{background:var(--marinho);color:var(--gold)}
-.st-and{background:var(--gold-light);color:var(--gold-dark);border:1px solid rgba(195,169,90,.45)}
 
 /* CTA — único bloco vermelho */
 .cta-section{background:linear-gradient(160deg,var(--red) 0%,#561a22 100%);text-align:center}
@@ -510,13 +520,11 @@ footer a:hover{text-decoration:underline}
   .nav-links a:not(.nav-cta){padding:.45rem .55rem}
 }
 @media (max-width:900px){
-  .mani-grid,.lgpd-grid,.sobre-grid{grid-template-columns:1fr;gap:2.25rem}
+  .mani-grid,.lgpd-grid{grid-template-columns:1fr;gap:2.25rem}
   .diag-grid{grid-template-columns:1fr 1fr}
   .steps{grid-template-columns:1fr 1fr;row-gap:2rem}
   .steps::before{display:none}
   .eixos-grid{grid-template-columns:1fr}
-  .sobre-left{display:grid;grid-template-columns:minmax(0,220px) 1fr;gap:1rem;align-items:start}
-  .sobre-foto-wrap{grid-row:span 3}
 
   /* Menu do celular */
   .nav-toggle,.nav-cta-mobile{display:inline-flex}
@@ -564,12 +572,6 @@ footer a:hover{text-decoration:underline}
   .steps{grid-template-columns:1fr}
   .step{display:grid;grid-template-columns:52px 1fr;gap:0 1rem;text-align:left;align-items:start}
   .step-num{margin:0;grid-row:span 2}
-  .sobre-text{order:-1}
-  .sobre-left{grid-template-columns:120px 1fr;gap:.9rem;align-items:center}
-  .sobre-foto-wrap{grid-row:auto;border-radius:12px}
-  .sobre-foto-overlay{display:none}
-  .sobre-logo-card{padding:.25rem .5rem}
-  .sobre-credenciais{grid-column:1 / -1}
   .gestao-box{padding:1.35rem 1.15rem}
   .msg{max-width:100%}
   .msg .mavatar{display:none}
@@ -616,7 +618,7 @@ footer a:hover{text-decoration:underline}
       <a href="#modos">O que faz</a>
       <a href="#base-legal">Base Legal</a>
       <a href="#privacidade">Privacidade</a>
-      <a href="#sobre">Quem sou eu</a>
+      <a href="#idealizadora">Quem idealizou</a>
       <a href="#ferramenta" class="nav-cta">Usar Agora</a>
     </div>
     <button class="nav-instalar btn-instalar" hidden title="Instalar o app">📲 <span>Instalar app</span></button>
@@ -913,67 +915,69 @@ footer a:hover{text-decoration:underline}
   </div>
 </section>
 
-<!-- QUEM SOU EU -->
-<section class="sobre" id="sobre">
+<!-- QUEM IDEALIZOU -->
+<section class="idealizadora" id="idealizadora">
   <div class="container">
-    <div class="sobre-grid">
-      <div class="sobre-left">
-        <div class="sobre-foto-wrap">
-          <img src="/assets/sanmya-foto.jpg" alt="Sanmya Beatriz Tiradentes Leite" width="600" height="900" loading="lazy">
-          <div class="sobre-foto-overlay">
-            <div class="sobre-foto-nome">Sanmya Tiradentes</div>
-            <div class="sobre-foto-cargo">Dirigente de Polícia Científica do Amazonas</div>
-          </div>
-        </div>
-        <div class="sobre-logo-card">
-          <img src="/assets/sanmya-tiradentes-logo.jpg" alt="Sanmya Tiradentes" width="1117" height="486" loading="lazy">
-        </div>
-        <div class="sobre-credenciais">
-          <div class="cred-item">Dirigente de Polícia Científica do AM</div>
-          <div class="cred-item">Perita Odontolegista PCAM</div>
-          <div class="cred-item">Capitão-Dentista CBMAM</div>
-          <div class="cred-item">Lean Six Sigma Master Black Belt</div>
-          <div class="cred-item">Especialista em Neurociência — PUC-PR</div>
-          <div class="cred-item">Master Coach Integral Sistêmico</div>
-          <div class="cred-item">Alumni RenovaBR</div>
+    <h2 class="section-title">Quem idealizou</h2>
+    <p class="section-sub">A perita por trás do DesburocratizaIA.</p>
+
+    <div class="ide-cartao">
+      <div class="ide-faixa"></div>
+
+      <div class="ide-apres">
+        <div class="ide-foto"><img src="/assets/sanmya-tiradentes.jpg" alt="Sanmya Beatriz Tiradentes Leite" width="560" height="840" loading="lazy" onerror="this.remove()"><span class="ide-mono" aria-hidden="true">ST</span></div>
+        <div class="ide-texto">
+          <span class="ide-selo">✨ Idealizadora &amp; Desenvolvedora</span>
+          <div class="ide-nome">Sanmya Beatriz Tiradentes Leite</div>
+          <div class="ide-cargo">Perita Odontolegista · Diretora do DPTC-AM</div>
+          <p>Perita da Polícia Civil do Amazonas movida por um propósito: desburocratizar e transformar o serviço público. Uno a rotina pericial ao que amo — Lean, tecnologia, neurociência, liderança e gestão — para colocar a Inteligência Artificial a serviço de servidores que querem simplificar processos, agir com ética e garantir direitos ao cidadão.</p>
         </div>
       </div>
-      <div class="sobre-text">
-        <div class="section-label">Quem sou eu</div>
-        <h2>Mais de 15 anos transformando o serviço público <em>de dentro para fora.</em></h2>
-        <p>Sanmya Beatriz Tiradentes Leite é Perita Odontolegista da Polícia Civil do Amazonas e Dirigente de Polícia Científica do Amazonas, à frente do Departamento de Polícia Técnico-Científica (Policia Cientifica do Amazonas). É também Capitão-Dentista do Corpo de Bombeiros Militar do Amazonas e ex-Odontóloga efetiva da SUFRAMA, onde acumulou vasta experiência em contratações e gestão pública federal.</p>
 
-        <details class="formacao">
-          <summary><span>Formação Acadêmica<small>16 concluídos · 4 em andamento</small></span></summary>
-          <div class="formacao-body">
-            <div class="form-grupo">Concluídos</div>
-            <ul class="form-list">
-              <li><div><div class="fn">Especialização em Inteligência e Inovação Aplicadas ao Enfrentamento ao Crime Organizado</div><div class="fi">UFSC</div></div><span class="form-st st-ok">concluído</span></li>
-              <li><div><div class="fn">Pós-Graduação em Perícias em Imagens e Documentos Digitais</div><div class="fi">IPOG</div></div><span class="form-st st-ok">concluído</span></li>
-              <li><div><div class="fn">Pós-Graduação em Perícias Forenses</div><div class="fi">IPOG</div></div><span class="form-st st-ok">concluído</span></li>
-              <li><div><div class="fn">MBA em Melhoria Contínua</div><div class="fi">FM2S / UMJ</div></div><span class="form-st st-ok">concluído</span></li>
-              <li><div><div class="fn">MBA em Logística e Supply Chain</div><div class="fi">FM2S / UMJ</div></div><span class="form-st st-ok">concluído</span></li>
-              <li><div><div class="fn">MBA em Lean Seis Sigma e Excelência Operacional</div><div class="fi">FM2S / UMJ</div></div><span class="form-st st-ok">concluído</span></li>
-              <li><div><div class="fn">Curso RenovaBR Eleições</div><div class="fi">RenovaBR</div></div><span class="form-st st-ok">concluído</span></li>
-              <li><div><div class="fn">MBA em Gestão de Projetos</div><div class="fi">FM2S / UMJ</div></div><span class="form-st st-ok">concluído</span></li>
-              <li><div><div class="fn">MBA em Lean Seis Sigma na Área da Saúde</div><div class="fi">FM2S / UMJ</div></div><span class="form-st st-ok">concluído</span></li>
-              <li><div><div class="fn">MBA em Gestão da Qualidade e Processos</div><div class="fi">FM2S / UMJ</div></div><span class="form-st st-ok">concluído</span></li>
-              <li><div><div class="fn">Especialização em Gestão de Pessoas e Negócios</div><div class="fi">Escola Conquer</div></div><span class="form-st st-ok">concluído</span></li>
-              <li><div><div class="fn">Especialização em Neurociência, Mindfulness e Psicologia Positiva</div><div class="fi">PUC-PR</div></div><span class="form-st st-ok">concluído</span></li>
-              <li><div><div class="fn">Especialização em Odontologia do Trabalho</div><div class="fi">São Leopoldo Mandic</div></div><span class="form-st st-ok">concluído</span></li>
-              <li><div><div class="fn">Especialização em Odontologia Legal</div><div class="fi">FUNORTE</div></div><span class="form-st st-ok">concluído</span></li>
-              <li><div><div class="fn">Especialização em Endodontia</div><div class="fi">UNIP</div></div><span class="form-st st-ok">concluído</span></li>
-              <li><div><div class="fn">Graduação em Odontologia</div><div class="fi">Universidade Federal do Amazonas</div></div><span class="form-st st-ok">concluído</span></li>
-            </ul>
-            <div class="form-grupo" style="margin-top:1rem">Em andamento</div>
-            <ul class="form-list">
-              <li><div><div class="fn">Pós-Graduação em Investigação Financeira</div><div class="fi">Datavirtus / Guindani Instituto de Ensino, Pesquisa e Gestão</div></div><span class="form-st st-and">cursando</span></li>
-              <li><div><div class="fn">Pós-Graduação em Computação Forense e Segurança da Informação</div><div class="fi">IPOG</div></div><span class="form-st st-and">cursando</span></li>
-                                          <li><div><div class="fn">MBA em Ciência de Dados</div><div class="fi">FM2S / UMJ</div></div><span class="form-st st-and">cursando</span></li>
-              <li><div><div class="fn">MBA em Gestão e Liderança</div><div class="fi">FM2S / UMJ</div></div><span class="form-st st-and">cursando</span></li>
-            </ul>
-          </div>
-        </details>
+      <div class="ide-move">
+        <span class="ide-move-rot">O que me move:</span>
+          <span class="ide-chip">⚙️ Lean</span>
+          <span class="ide-chip">🛒 Compras Públicas</span>
+          <span class="ide-chip">💻 Tecnologia</span>
+          <span class="ide-chip">🧠 Neurociência</span>
+          <span class="ide-chip">🌟 Liderança</span>
+          <span class="ide-chip">🗣️ Comunicação</span>
+          <span class="ide-chip">🏰 Disney</span>
+      </div>
+
+      <div class="ide-corpo">
+        <h3 class="ide-h3">🎓 Formação &amp; atuação profissional</h3>
+        <ul class="ide-grade">
+            <li class="ide-card ide-g"><span class="ide-ico" aria-hidden="true">🦷</span><span class="ide-cred">Perita Odontolegista PCAM / Capitão-Dentista CBMAM</span></li>
+            <li class="ide-card ide-l"><span class="ide-ico" aria-hidden="true">🏛️</span><span class="ide-cred">Diretora do Departamento de Polícia Técnico-Científica do Amazonas</span></li>
+            <li class="ide-card ide-r"><span class="ide-ico" aria-hidden="true">🎯</span><span class="ide-cred">Master Coach Integral Sistêmico</span></li>
+            <li class="ide-card ide-g"><span class="ide-ico" aria-hidden="true">🤝</span><span class="ide-cred">Especialista em Gestão de Pessoas e Negócios</span></li>
+            <li class="ide-card ide-l"><span class="ide-ico" aria-hidden="true">🧠</span><span class="ide-cred">Especialista em Neurociência, Psicologia Positiva e Mindfulness</span></li>
+            <li class="ide-card ide-r"><span class="ide-ico" aria-hidden="true">📊</span><span class="ide-cred">MBA em Qualidade e Processos</span></li>
+            <li class="ide-card ide-g"><span class="ide-ico" aria-hidden="true">⚕️</span><span class="ide-cred">MBA em Lean Seis Sigma na Área da Saúde</span></li>
+            <li class="ide-card ide-l"><span class="ide-ico" aria-hidden="true">📋</span><span class="ide-cred">MBA em Gestão de Projetos</span></li>
+            <li class="ide-card ide-r"><span class="ide-ico" aria-hidden="true">♻️</span><span class="ide-cred">MBA em Lean Seis Sigma e Excelência Operacional</span></li>
+            <li class="ide-card ide-g"><span class="ide-ico" aria-hidden="true">🚚</span><span class="ide-cred">MBA em Logística e Supply Chain</span></li>
+            <li class="ide-card ide-l"><span class="ide-ico" aria-hidden="true">📈</span><span class="ide-cred">MBA em Melhoria Contínua</span></li>
+            <li class="ide-card ide-r"><span class="ide-ico" aria-hidden="true">🔬</span><span class="ide-cred">Especialização em Perícias Forenses</span></li>
+            <li class="ide-card ide-g"><span class="ide-ico" aria-hidden="true">🖼️</span><span class="ide-cred">Especialização em Perícias em Imagens e Documentos Digitais</span></li>
+            <li class="ide-card ide-l"><span class="ide-ico" aria-hidden="true">💻</span><span class="ide-cred">Especialização em Computação Forense e Segurança da Informação <span class="ide-tag">cursando</span></span></li>
+        </ul>
+
+        <h3 class="ide-h3" style="margin-top:1.75rem">🛠️ Outras ferramentas que desenvolvi</h3>
+        <p class="ide-intro">Já desenvolvi <strong>mais de 13 ferramentas</strong> com Inteligência Artificial para o serviço público, a educação e o empreendedorismo. Algumas delas:</p>
+        <ul class="ide-grade">
+            <li><a class="ide-card ide-ferr ide-g" href="https://www.policiacientifica.com.br" target="_blank" rel="noopener noreferrer"><img src="/assets/ferramentas/policia.png" alt="Logo PolicIA Científica" width="44" height="44" loading="lazy"><span><span class="ide-fn">PolicIA Científica</span><span class="ide-fd">Laudos periciais com IA: 155 modelos de exame, o perito decide e recebe o .docx pronto para assinar.</span><span class="ide-fu">www.policiacientifica.com.br ↗</span></span></a></li>
+            <li><a class="ide-card ide-ferr ide-l" href="https://www.executeia.com.br" target="_blank" rel="noopener noreferrer"><img src="/assets/ferramentas/executeia.svg" alt="Logo ExecuteIA" width="44" height="44" loading="lazy"><span><span class="ide-fn">ExecuteIA</span><span class="ide-fd">Documentos de contratação pública (DFD, ETP, TR, análise de riscos) com pesquisa de preços — Lei 14.133/2021.</span><span class="ide-fu">www.executeia.com.br ↗</span></span></a></li>
+            <li><a class="ide-card ide-ferr ide-r" href="https://www.despachaia.com.br" target="_blank" rel="noopener noreferrer"><img src="/assets/ferramentas/despachaia.png" alt="Logo DespachaIA" width="44" height="44" loading="lazy"><span><span class="ide-fn">DespachaIA</span><span class="ide-fd">Redação oficial para servidores: despachos, ofícios, memorandos e pareceres prontos para assinar.</span><span class="ide-fu">www.despachaia.com.br ↗</span></span></a></li>
+            <li><a class="ide-card ide-ferr ide-g" href="https://www.inspireia.com.br" target="_blank" rel="noopener noreferrer"><img src="/assets/ferramentas/inspireia.png" alt="Logo InspireIA" width="44" height="44" loading="lazy"><span><span class="ide-fn">InspireIA</span><span class="ide-fd">Mentora comportamental de bolso para liderança, relacionamentos e comportamento humano. Gratuita.</span><span class="ide-fu">www.inspireia.com.br ↗</span></span></a></li>
+            <li><a class="ide-card ide-ferr ide-l" href="https://www.autoriacientifica.com.br" target="_blank" rel="noopener noreferrer"><img src="/assets/ferramentas/autoria.png" alt="Logo AutorIA Científica" width="44" height="44" loading="lazy"><span><span class="ide-fn">AutorIA Científica</span><span class="ide-fd">Escrita científica com procedência: busca em bases abertas, fichamento e citação rastreável.</span><span class="ide-fu">www.autoriacientifica.com.br ↗</span></span></a></li>
+            <li><a class="ide-card ide-ferr ide-r" href="https://www.persisteia.com.br" target="_blank" rel="noopener noreferrer"><img src="/assets/ferramentas/persisteia.png" alt="Logo PersisteIA" width="44" height="44" loading="lazy"><span><span class="ide-fn">PersisteIA</span><span class="ide-fd">Cronograma de estudos para concurso a partir do edital, com podcast, mapas mentais, flashcards e questões.</span><span class="ide-fu">www.persisteia.com.br ↗</span></span></a></li>
+            <li><a class="ide-card ide-ferr ide-g" href="https://www.desenhaula.com.br" target="_blank" rel="noopener noreferrer"><img src="/assets/ferramentas/desenhaula.svg" alt="Logo Desenhaula" width="44" height="44" loading="lazy"><span><span class="ide-fn">Desenhaula</span><span class="ide-fd">Fotografe o capítulo e receba a apostila ilustrada, com questões, gabarito e podcast.</span><span class="ide-fu">www.desenhaula.com.br ↗</span></span></a></li>
+            <li><a class="ide-card ide-ferr ide-l" href="https://www.publiqueia.com.br" target="_blank" rel="noopener noreferrer"><img src="/assets/ferramentas/publiqueia.svg" alt="Logo PubliqueIA" width="44" height="44" loading="lazy"><span><span class="ide-fn">PubliqueIA</span><span class="ide-fd">Logo, manual de design e campanhas de Instagram na identidade da sua marca.</span><span class="ide-fu">www.publiqueia.com.br ↗</span></span></a></li>
+        </ul>
+
+        <div class="ide-acao"><a class="ide-whats" href="https://wa.me/5592991521031?text=Ol%C3%A1%2C%20Sanmya%21%20Vi%20o%20DesburocratizaIA%20e%20gostaria%20de%20conversar." target="_blank" rel="noopener noreferrer">💬 Falar com a Sanmya no WhatsApp</a></div>
       </div>
     </div>
   </div>
