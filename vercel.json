@@ -9,5 +9,18 @@
       "path": "/api/push/disparar",
       "schedule": "*/5 * * * *"
     }
+  ],
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "desburocratizaia.com.br"
+        }
+      ],
+      "destination": "https://www.desburocratizaia.com.br/:path*",
+      "permanent": true
+    }
   ]
 }
