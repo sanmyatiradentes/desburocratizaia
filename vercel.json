@@ -12,6 +12,17 @@
   ],
   "redirects": [
     {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "desburocratizaia.com.br"
+        }
+      ],
+      "destination": "https://www.desburocratizaia.com.br/",
+      "permanent": true
+    },
+    {
       "source": "/:path*",
       "has": [
         {
