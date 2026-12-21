@@ -670,9 +670,9 @@ footer a:hover{text-decoration:underline}
   </a>
   <div class="nav-right">
     <div class="nav-links" id="nav-links">
+      <a href="#diagnostico-processo">Diagnóstico</a>
       <a href="#hoje">Hoje</a>
       <a href="#trilhas">Trilhas</a>
-      <a href="#diagnostico-processo">Diagnóstico</a>
       <a href="#diagnostico">O Problema</a>
       <a href="#modos">O que faz</a>
       <a href="#base-legal">Base Legal</a>
@@ -700,6 +700,150 @@ footer a:hover{text-decoration:underline}
     <div class="hero-stat"><strong>6 modos</strong><span>de atuação: análise, normas,<br>causa raiz, defesa e mais</span></div>
     <div class="hero-stat"><strong>4 eixos</strong><span>de legislação vigente que<br>já autorizam simplificar</span></div>
     <div class="hero-stat"><strong>100%</strong><span>gratuito — sem cadastro,<br>sem instalação</span></div>
+  </div>
+</section>
+
+<!-- DIAGNÓSTICO DO PROCESSO (js/diagnostico.js + api/diagnostico.js) -->
+<section class="dg-secao" id="diagnostico-processo">
+  <div class="container">
+    <div class="section-label">Diagnóstico do processo</div>
+    <h2 class="dg-h2">Conte um processo. A IA pergunta, entende e devolve <em>o plano de mudança.</em></h2>
+    <p class="section-sub">Em poucos minutos: o fluxo de hoje etapa por etapa, os desperdícios, as causas, as mudanças das mais rápidas às estruturais, a base legal conferida e como medir o resultado. Tudo num relatório em PDF para levar à chefia.</p>
+    <div id="dg-app" class="dg-app"></div>
+  </div>
+</section>
+
+<!-- FERRAMENTA -->
+<section id="ferramenta">
+  <div class="container">
+    <div class="section-label" style="color:var(--gold)">A Ferramenta</div>
+    <div class="ferr-head">
+      <img src="/assets/simbolo.svg" alt="" width="52" height="52">
+      <h2 class="wm">Desburocratiza<b>IA</b></h2>
+    </div>
+    <p class="section-sub" style="color:rgba(217,214,228,.7)">Faça sua pergunta. Envie um documento. Receba orientação fundamentada na legislação e nas melhores práticas de gestão do mundo.</p>
+
+    <div class="chat-app">
+      <aside class="chat-sidebar">
+        <div class="cs-section">
+          <div class="cs-label">Seu Contexto</div>
+          <div class="cfg-row">
+            <label for="cfg-estado">Estado</label>
+            <input type="text" id="cfg-estado" class="cfg-input ctx-estado" placeholder="Ex: Amazonas, São Paulo..." autocomplete="address-level1">
+          </div>
+          <div class="cfg-row">
+            <label for="cfg-orgao">Órgão</label>
+            <input type="text" id="cfg-orgao" class="cfg-input ctx-orgao" placeholder="Ex: Polícia Científica...">
+          </div>
+        </div>
+        <div class="cs-section">
+          <div class="cs-label">Experimente Perguntar</div>
+          <button class="sugg" onclick="usarSugg(this)">Preciso de 3 assinaturas para liberar material. É obrigatório?</button>
+          <button class="sugg" onclick="usarSugg(this)">Posso dispensar reconhecimento de firma em documento interno?</button>
+          <button class="sugg" onclick="usarSugg(this)">Tenho medo de simplificar e ser responsabilizado. O que diz a lei?</button>
+          <button class="sugg" onclick="usarSugg(this)">Houve uma fraude. Como tratar a causa raiz sem criar mais etapas?</button>
+          <button class="sugg" onclick="usarSugg(this)">Como a reforma da improbidade protege quem age de boa-fé?</button>
+        </div>
+        <div class="cs-section">
+          <div class="cs-label">Enviar Documento</div>
+          <button class="upload-zone" onclick="document.getElementById('file-input').click()">
+            <p><strong>Clique para enviar</strong><br>PDF (máx. 20MB), imagem ou TXT</p>
+          </button>
+          <input type="file" id="file-input" class="file-input" accept=".pdf,.txt,.jpg,.jpeg,.png,.webp" multiple onchange="handleFiles(this.files);this.value=''">
+          <div class="file-list" data-files></div>
+        </div>
+        <div class="cs-section">
+          <div class="cs-label">Base Legal</div>
+          <div class="lei-mini-list">
+            <button class="lei-mini" onclick="usarLei('Art. 37 CF/88 — Eficiência como princípio constitucional obrigatório')"><b>Art. 37 CF/88</b> — Eficiência</button>
+            <button class="lei-mini" onclick="usarLei('Lei 13.726/2018 — Dispensa reconhecimento de firma, autenticações e certidões desnecessárias')"><b>Lei 13.726/2018</b> — Desburocratização</button>
+            <button class="lei-mini" onclick="usarLei('Lei 13.874/2019 — Liberdade Econômica: veda exigências sem base legal')"><b>Lei 13.874/2019</b> — Liberdade Econômica</button>
+            <button class="lei-mini" onclick="usarLei('Lei 14.230/2021 — Reforma da Improbidade: exige DOLO, protege quem age de boa-fé')"><b>Lei 14.230/2021</b> — Improbidade</button>
+            <button class="lei-mini" onclick="usarLei('Lei 13.869/2019 — Abuso de Autoridade: define taxativamente o que é abuso')"><b>Lei 13.869/2019</b> — Abuso de Autoridade</button>
+            <button class="lei-mini" onclick="usarLei('Lei 14.133/2021 — Nova Lei de Licitações: mais ágil e simples')"><b>Lei 14.133/2021</b> — Licitações</button>
+            <button class="lei-mini" onclick="usarLei('Lei 13.964/2019 — Pacote Anticrime: cadeia de custódia')"><b>Lei 13.964/2019</b> — Pacote Anticrime</button>
+            <button class="lei-mini" onclick="usarLei('Lei 9.784/1999 — Processo Administrativo Federal: princípios e simplificação')"><b>Lei 9.784/1999</b> — Processo Administrativo</button>
+          </div>
+        </div>
+      </aside>
+
+      <div class="chat-main">
+        <div id="chat-status">
+          <div class="sdot"></div>
+          <span id="status-txt">Aceite os termos de privacidade para ativar o assistente.</span>
+        </div>
+        <div class="messages" id="messages" aria-live="polite"></div>
+
+        <!-- Barra do celular -->
+        <div class="chat-mobile-bar" role="toolbar" aria-label="Opções do assistente">
+          <button class="chat-mobile-btn" data-drawer="drawer-sugg">Sugestões</button>
+          <button class="chat-mobile-btn" data-drawer="drawer-upload">Arquivos<span class="cnt" data-count></span></button>
+          <button class="chat-mobile-btn" data-drawer="drawer-ctx">Seu contexto</button>
+          <button class="chat-mobile-btn" data-drawer="drawer-leis">Base Legal</button>
+          <button class="chat-mobile-btn" onclick="limpar()">Nova conversa</button>
+        </div>
+        <div class="mobile-drawer" id="drawer-sugg">
+          <div class="drawer-title">Experimente perguntar</div>
+          <div>
+            <button class="sugg" onclick="usarSugg(this)">Preciso de 3 assinaturas para liberar material. É obrigatório?</button>
+            <button class="sugg" onclick="usarSugg(this)">Tenho medo de simplificar e ser responsabilizado. O que diz a lei?</button>
+            <button class="sugg" onclick="usarSugg(this)">Houve uma fraude. Como tratar a causa raiz sem criar mais etapas?</button>
+            <button class="sugg" onclick="usarSugg(this)">Preciso de uma justificativa para enviar ao meu gestor.</button>
+            <button class="sugg" onclick="usarSugg(this)">Estou sendo responsabilizado por ato de boa-fé. Me ajude na defesa.</button>
+            <button class="sugg" onclick="usarSugg(this)">Como criar segurança psicológica na minha equipe?</button>
+          </div>
+        </div>
+        <div class="mobile-drawer" id="drawer-upload">
+          <button class="upload-zone" onclick="document.getElementById('file-input-mobile').click()">
+            <p><strong>Toque para enviar</strong><br>PDF (máx. 20MB), imagem (JPG/PNG) ou TXT<br><span style="font-size:.7rem">Processado pelo Gemini · Não armazenamos seus arquivos</span></p>
+          </button>
+          <input type="file" id="file-input-mobile" class="file-input" accept=".pdf,.txt,.jpg,.jpeg,.png,.webp" multiple onchange="handleFiles(this.files);this.value=''">
+          <div class="file-list" data-files></div>
+          <p style="font-size:.72rem;color:var(--muted);text-align:center">Não inclua dados pessoais de terceiros.</p>
+        </div>
+        <div class="mobile-drawer" id="drawer-ctx">
+          <div class="drawer-title">Seu contexto (opcional)</div>
+          <div class="cfg-row">
+            <label for="mob-estado">Estado</label>
+            <input type="text" id="mob-estado" class="cfg-input ctx-estado" placeholder="Ex: Amazonas, São Paulo..." style="font-size:16px">
+          </div>
+          <div class="cfg-row">
+            <label for="mob-orgao">Órgão</label>
+            <input type="text" id="mob-orgao" class="cfg-input ctx-orgao" placeholder="Ex: Polícia Científica..." style="font-size:16px">
+          </div>
+          <p style="font-size:.72rem;color:var(--muted)">Com o Estado informado, a orientação se adapta ao seu Estado e indica onde conferir as normas estaduais, a CGE e o TCE.</p>
+        </div>
+        <div class="mobile-drawer" id="drawer-leis">
+          <div class="drawer-title">Base Legal</div>
+          <div class="mobile-leis">
+            <button class="mobile-lei-chip" onclick="usarLei('Art. 37 CF/88 — Eficiência como princípio constitucional obrigatório')">Art. 37 CF/88</button>
+            <button class="mobile-lei-chip" onclick="usarLei('Lei 13.726/2018 — Dispensa reconhecimento de firma, autenticações e certidões desnecessárias')">Lei 13.726/2018</button>
+            <button class="mobile-lei-chip" onclick="usarLei('Lei 14.230/2021 — Reforma da Improbidade: exige DOLO, protege quem age de boa-fé')">Lei 14.230/2021</button>
+            <button class="mobile-lei-chip" onclick="usarLei('Lei 14.133/2021 — Nova Lei de Licitações: mais ágil e simples')">Lei 14.133/2021</button>
+            <button class="mobile-lei-chip" onclick="usarLei('Lei 13.869/2019 — Abuso de Autoridade: define taxativamente o que é abuso')">Lei 13.869/2019</button>
+            <button class="mobile-lei-chip" onclick="usarLei('Lei 13.874/2019 — Liberdade Econômica: veda exigências sem base legal')">Lei 13.874/2019</button>
+            <button class="mobile-lei-chip" onclick="usarLei('Lei 12.850/2013 — Organizações criminosas e colaboração premiada')">Lei 12.850/2013</button>
+            <button class="mobile-lei-chip" onclick="usarLei('Lei 9.784/1999 — Processo Administrativo Federal: princípios e simplificação')">Lei 9.784/1999</button>
+          </div>
+        </div>
+
+        <div class="chat-input-wrap">
+          <div class="input-row">
+            <textarea id="user-input" placeholder="Descreva sua situação..." rows="1" aria-label="Sua pergunta"></textarea>
+            <button class="icon-btn btn-clr" onclick="limpar()" title="Nova conversa" aria-label="Nova conversa">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>
+            </button>
+            <button class="icon-btn btn-mic" id="btn-mic" onclick="toggleMic()" title="Gravar áudio" aria-label="Gravar áudio">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+            </button>
+            <button class="icon-btn btn-send" id="btn-send" onclick="enviar()" title="Enviar" aria-label="Enviar">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </button>
+          </div>
+          <div class="disclaimer-sm">Orientação geral com base na legislação vigente. Quem decide e assina é o gestor — para decisões de alto impacto, consulte a assessoria jurídica do seu órgão. · <a href="mailto:sanmyatiradentes@gmail.com">Contato</a></div>
+        </div>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -951,6 +1095,15 @@ footer a:hover{text-decoration:underline}
   </div>
 </section>
 
+<!-- CTA -->
+<section class="cta-section">
+  <div class="container">
+    <h2>O servidor do futuro não espera um decreto.<br>Começa hoje. <em>Em você.</em></h2>
+    <p>"Você pode sonhar, criar e construir o lugar mais maravilhoso do mundo. Mas é necessário ter pessoas para tornar o sonho realidade." — Walt Disney. Seja essa pessoa. Comece agora.</p>
+    <a href="#ferramenta" class="btn-primary">Começar Agora — Gratuito</a>
+  </div>
+</section>
+
 <!-- PRIVACIDADE E LGPD (resumo + política numa seção só) -->
 <section class="dark" id="privacidade">
   <div class="container">
@@ -1040,159 +1193,6 @@ footer a:hover{text-decoration:underline}
         </ul>
 
         <div class="ide-acao"><a class="ide-whats" href="https://wa.me/5592984076176?text=Ol%C3%A1%2C%20Sanmya%21%20Vi%20o%20DesburocratizaIA%20e%20gostaria%20de%20conversar." target="_blank" rel="noopener noreferrer">💬 Falar com a Sanmya no WhatsApp</a></div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- DIAGNÓSTICO DO PROCESSO (js/diagnostico.js + api/diagnostico.js) -->
-<section class="dg-secao" id="diagnostico-processo">
-  <div class="container">
-    <div class="section-label">Diagnóstico do processo</div>
-    <h2 class="dg-h2">Conte um processo. A IA pergunta, entende e devolve <em>o plano de mudança.</em></h2>
-    <p class="section-sub">Em poucos minutos: o fluxo de hoje etapa por etapa, os desperdícios, as causas, as mudanças das mais rápidas às estruturais, a base legal conferida e como medir o resultado. Tudo num relatório em PDF para levar à chefia.</p>
-    <div id="dg-app" class="dg-app"></div>
-  </div>
-</section>
-
-<!-- CTA -->
-<section class="cta-section">
-  <div class="container">
-    <h2>O servidor do futuro não espera um decreto.<br>Começa hoje. <em>Em você.</em></h2>
-    <p>"Você pode sonhar, criar e construir o lugar mais maravilhoso do mundo. Mas é necessário ter pessoas para tornar o sonho realidade." — Walt Disney. Seja essa pessoa. Comece agora.</p>
-    <a href="#ferramenta" class="btn-primary">Começar Agora — Gratuito</a>
-  </div>
-</section>
-
-<!-- FERRAMENTA -->
-<section id="ferramenta">
-  <div class="container">
-    <div class="section-label" style="color:var(--gold)">A Ferramenta</div>
-    <div class="ferr-head">
-      <img src="/assets/simbolo.svg" alt="" width="52" height="52">
-      <h2 class="wm">Desburocratiza<b>IA</b></h2>
-    </div>
-    <p class="section-sub" style="color:rgba(217,214,228,.7)">Faça sua pergunta. Envie um documento. Receba orientação fundamentada na legislação e nas melhores práticas de gestão do mundo.</p>
-
-    <div class="chat-app">
-      <aside class="chat-sidebar">
-        <div class="cs-section">
-          <div class="cs-label">Seu Contexto</div>
-          <div class="cfg-row">
-            <label for="cfg-estado">Estado</label>
-            <input type="text" id="cfg-estado" class="cfg-input ctx-estado" placeholder="Ex: Amazonas, São Paulo..." autocomplete="address-level1">
-          </div>
-          <div class="cfg-row">
-            <label for="cfg-orgao">Órgão</label>
-            <input type="text" id="cfg-orgao" class="cfg-input ctx-orgao" placeholder="Ex: Polícia Científica...">
-          </div>
-        </div>
-        <div class="cs-section">
-          <div class="cs-label">Experimente Perguntar</div>
-          <button class="sugg" onclick="usarSugg(this)">Preciso de 3 assinaturas para liberar material. É obrigatório?</button>
-          <button class="sugg" onclick="usarSugg(this)">Posso dispensar reconhecimento de firma em documento interno?</button>
-          <button class="sugg" onclick="usarSugg(this)">Tenho medo de simplificar e ser responsabilizado. O que diz a lei?</button>
-          <button class="sugg" onclick="usarSugg(this)">Houve uma fraude. Como tratar a causa raiz sem criar mais etapas?</button>
-          <button class="sugg" onclick="usarSugg(this)">Como a reforma da improbidade protege quem age de boa-fé?</button>
-        </div>
-        <div class="cs-section">
-          <div class="cs-label">Enviar Documento</div>
-          <button class="upload-zone" onclick="document.getElementById('file-input').click()">
-            <p><strong>Clique para enviar</strong><br>PDF (máx. 20MB), imagem ou TXT</p>
-          </button>
-          <input type="file" id="file-input" class="file-input" accept=".pdf,.txt,.jpg,.jpeg,.png,.webp" multiple onchange="handleFiles(this.files);this.value=''">
-          <div class="file-list" data-files></div>
-        </div>
-        <div class="cs-section">
-          <div class="cs-label">Base Legal</div>
-          <div class="lei-mini-list">
-            <button class="lei-mini" onclick="usarLei('Art. 37 CF/88 — Eficiência como princípio constitucional obrigatório')"><b>Art. 37 CF/88</b> — Eficiência</button>
-            <button class="lei-mini" onclick="usarLei('Lei 13.726/2018 — Dispensa reconhecimento de firma, autenticações e certidões desnecessárias')"><b>Lei 13.726/2018</b> — Desburocratização</button>
-            <button class="lei-mini" onclick="usarLei('Lei 13.874/2019 — Liberdade Econômica: veda exigências sem base legal')"><b>Lei 13.874/2019</b> — Liberdade Econômica</button>
-            <button class="lei-mini" onclick="usarLei('Lei 14.230/2021 — Reforma da Improbidade: exige DOLO, protege quem age de boa-fé')"><b>Lei 14.230/2021</b> — Improbidade</button>
-            <button class="lei-mini" onclick="usarLei('Lei 13.869/2019 — Abuso de Autoridade: define taxativamente o que é abuso')"><b>Lei 13.869/2019</b> — Abuso de Autoridade</button>
-            <button class="lei-mini" onclick="usarLei('Lei 14.133/2021 — Nova Lei de Licitações: mais ágil e simples')"><b>Lei 14.133/2021</b> — Licitações</button>
-            <button class="lei-mini" onclick="usarLei('Lei 13.964/2019 — Pacote Anticrime: cadeia de custódia')"><b>Lei 13.964/2019</b> — Pacote Anticrime</button>
-            <button class="lei-mini" onclick="usarLei('Lei 9.784/1999 — Processo Administrativo Federal: princípios e simplificação')"><b>Lei 9.784/1999</b> — Processo Administrativo</button>
-          </div>
-        </div>
-      </aside>
-
-      <div class="chat-main">
-        <div id="chat-status">
-          <div class="sdot"></div>
-          <span id="status-txt">Aceite os termos de privacidade para ativar o assistente.</span>
-        </div>
-        <div class="messages" id="messages" aria-live="polite"></div>
-
-        <!-- Barra do celular -->
-        <div class="chat-mobile-bar" role="toolbar" aria-label="Opções do assistente">
-          <button class="chat-mobile-btn" data-drawer="drawer-sugg">Sugestões</button>
-          <button class="chat-mobile-btn" data-drawer="drawer-upload">Arquivos<span class="cnt" data-count></span></button>
-          <button class="chat-mobile-btn" data-drawer="drawer-ctx">Seu contexto</button>
-          <button class="chat-mobile-btn" data-drawer="drawer-leis">Base Legal</button>
-          <button class="chat-mobile-btn" onclick="limpar()">Nova conversa</button>
-        </div>
-        <div class="mobile-drawer" id="drawer-sugg">
-          <div class="drawer-title">Experimente perguntar</div>
-          <div>
-            <button class="sugg" onclick="usarSugg(this)">Preciso de 3 assinaturas para liberar material. É obrigatório?</button>
-            <button class="sugg" onclick="usarSugg(this)">Tenho medo de simplificar e ser responsabilizado. O que diz a lei?</button>
-            <button class="sugg" onclick="usarSugg(this)">Houve uma fraude. Como tratar a causa raiz sem criar mais etapas?</button>
-            <button class="sugg" onclick="usarSugg(this)">Preciso de uma justificativa para enviar ao meu gestor.</button>
-            <button class="sugg" onclick="usarSugg(this)">Estou sendo responsabilizado por ato de boa-fé. Me ajude na defesa.</button>
-            <button class="sugg" onclick="usarSugg(this)">Como criar segurança psicológica na minha equipe?</button>
-          </div>
-        </div>
-        <div class="mobile-drawer" id="drawer-upload">
-          <button class="upload-zone" onclick="document.getElementById('file-input-mobile').click()">
-            <p><strong>Toque para enviar</strong><br>PDF (máx. 20MB), imagem (JPG/PNG) ou TXT<br><span style="font-size:.7rem">Processado pelo Gemini · Não armazenamos seus arquivos</span></p>
-          </button>
-          <input type="file" id="file-input-mobile" class="file-input" accept=".pdf,.txt,.jpg,.jpeg,.png,.webp" multiple onchange="handleFiles(this.files);this.value=''">
-          <div class="file-list" data-files></div>
-          <p style="font-size:.72rem;color:var(--muted);text-align:center">Não inclua dados pessoais de terceiros.</p>
-        </div>
-        <div class="mobile-drawer" id="drawer-ctx">
-          <div class="drawer-title">Seu contexto (opcional)</div>
-          <div class="cfg-row">
-            <label for="mob-estado">Estado</label>
-            <input type="text" id="mob-estado" class="cfg-input ctx-estado" placeholder="Ex: Amazonas, São Paulo..." style="font-size:16px">
-          </div>
-          <div class="cfg-row">
-            <label for="mob-orgao">Órgão</label>
-            <input type="text" id="mob-orgao" class="cfg-input ctx-orgao" placeholder="Ex: Polícia Científica..." style="font-size:16px">
-          </div>
-          <p style="font-size:.72rem;color:var(--muted)">Com o Estado informado, a orientação se adapta ao seu Estado e indica onde conferir as normas estaduais, a CGE e o TCE.</p>
-        </div>
-        <div class="mobile-drawer" id="drawer-leis">
-          <div class="drawer-title">Base Legal</div>
-          <div class="mobile-leis">
-            <button class="mobile-lei-chip" onclick="usarLei('Art. 37 CF/88 — Eficiência como princípio constitucional obrigatório')">Art. 37 CF/88</button>
-            <button class="mobile-lei-chip" onclick="usarLei('Lei 13.726/2018 — Dispensa reconhecimento de firma, autenticações e certidões desnecessárias')">Lei 13.726/2018</button>
-            <button class="mobile-lei-chip" onclick="usarLei('Lei 14.230/2021 — Reforma da Improbidade: exige DOLO, protege quem age de boa-fé')">Lei 14.230/2021</button>
-            <button class="mobile-lei-chip" onclick="usarLei('Lei 14.133/2021 — Nova Lei de Licitações: mais ágil e simples')">Lei 14.133/2021</button>
-            <button class="mobile-lei-chip" onclick="usarLei('Lei 13.869/2019 — Abuso de Autoridade: define taxativamente o que é abuso')">Lei 13.869/2019</button>
-            <button class="mobile-lei-chip" onclick="usarLei('Lei 13.874/2019 — Liberdade Econômica: veda exigências sem base legal')">Lei 13.874/2019</button>
-            <button class="mobile-lei-chip" onclick="usarLei('Lei 12.850/2013 — Organizações criminosas e colaboração premiada')">Lei 12.850/2013</button>
-            <button class="mobile-lei-chip" onclick="usarLei('Lei 9.784/1999 — Processo Administrativo Federal: princípios e simplificação')">Lei 9.784/1999</button>
-          </div>
-        </div>
-
-        <div class="chat-input-wrap">
-          <div class="input-row">
-            <textarea id="user-input" placeholder="Descreva sua situação..." rows="1" aria-label="Sua pergunta"></textarea>
-            <button class="icon-btn btn-clr" onclick="limpar()" title="Nova conversa" aria-label="Nova conversa">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>
-            </button>
-            <button class="icon-btn btn-mic" id="btn-mic" onclick="toggleMic()" title="Gravar áudio" aria-label="Gravar áudio">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
-            </button>
-            <button class="icon-btn btn-send" id="btn-send" onclick="enviar()" title="Enviar" aria-label="Enviar">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-            </button>
-          </div>
-          <div class="disclaimer-sm">Orientação geral com base na legislação vigente. Quem decide e assina é o gestor — para decisões de alto impacto, consulte a assessoria jurídica do seu órgão. · <a href="mailto:sanmyatiradentes@gmail.com">Contato</a></div>
-        </div>
       </div>
     </div>
   </div>
