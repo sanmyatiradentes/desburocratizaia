@@ -11,7 +11,8 @@ const POR_EXTENSO = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco
 const N = `\\d+(?:[.,]\\d+)?|${Object.keys(POR_EXTENSO).join('|')}`;
 const valor = n => POR_EXTENSO[n] || Number(n.replace(/\.(?=\d{3})/g, '').replace(',', '.'));
 const DEZENAS = new RegExp('\\b(vinte|trinta|quarenta|cinquenta|sessenta|noventa) e (um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove)\\b', 'g');
-const baixo = t => simples(t).toLowerCase().replace(DEZENAS, (_, d, u) => POR_EXTENSO[d] + POR_EXTENSO[u]);
+// mesmo tamanho do original ("vinte e cinco" vira "25" e espaços): a posição achada aqui serve para copiar o trecho com acento
+const baixo = t => simples(t).toLowerCase().replace(DEZENAS, (tudo, d, u) => String(POR_EXTENSO[d] + POR_EXTENSO[u]).padEnd(tudo.length));
 const HORAS = { minuto: 1 / 60, hora: 1, dia: 24, semana: 168, mes: 720, ano: 8640 };
 const PRAZO = new RegExp(`(?<![\\w,.])(${N})(?:\\s*(?:a|ou|e|ate|-|–)\\s*(${N}))?\\s*(minuto|hora|dia|semana|mes|ano)(?:s|es)?\\b`, 'g');
 const QUANTIA = /(?<![\w,.])(\d+(?:[.,]\d+)?)\s*(%|pedidos?|processos?|solicitac(?:ao|oes)|requerimentos?|documentos?|certid(?:ao|oes)|servidores?|pessoas?|atendimentos?)/g;
@@ -40,12 +41,15 @@ function oQueContou(processo, respostas) {
   return { t: t.toLowerCase(), prazos: new Set(prazos(n).map(p => p.h)), numeros: new Set((n.match(new RegExp(`(?<![\\w])(?:${N})(?![\\w])`, 'g')) || []).map(valor)) };
 }
 function prazos(t) {
-  return [...t.matchAll(PRAZO)].flatMap(m => [m[1], m[2]].filter(Boolean).map(x => ({ h: Math.round(valor(x) * HORAS[m[3]] * 60) / 60, trecho: m[0] })));
+  return [...t.matchAll(PRAZO)].flatMap(m => [m[1], m[2]].filter(Boolean).map(x => ({ h: Math.round(valor(x) * HORAS[m[3]] * 60) / 60, i: m.index, n: m[0].length })));
 }
 
 /** Lista do que a frase afirma e a pessoa não contou: [{tipo, trecho}] */
 function naoContado(frase, dito, soNomeados) {
+  frase = String(frase == null ? '' : frase).normalize('NFC');
   const puro = simples(frase), s = baixo(frase), achados = [];
+  // o trecho vai para "Confira antes de usar": sai da frase como foi escrita, não da cópia sem acento usada para comparar
+  const como = (i, n) => frase.slice(i, i + n).replace(/\s+/g, ' ').trim().toLowerCase();
   if (ASSUME.test(s)) return achados;
   for (const m of puro.matchAll(NOMEADOS)) {
     const nome = m[1].toLowerCase().replace('.', '\\.');
@@ -53,16 +57,16 @@ function naoContado(frase, dito, soNomeados) {
   }
   if (soNomeados) return achados;
   if (!/\b(lei|decreto|lc)\s+(?:n\S*\s+)?\d/.test(s)) {
-    for (const p of prazos(s)) if (!dito.prazos.has(p.h)) achados.push({ tipo: 'tempo', trecho: p.trecho });
-    for (const m of s.matchAll(QUANTIA)) if (!dito.numeros.has(valor(m[1])) && !/^\s*lean/.test(s.slice(m.index + m[0].length))) achados.push({ tipo: 'numero', trecho: m[0] });
+    for (const p of prazos(s)) if (!dito.prazos.has(p.h)) achados.push({ tipo: 'tempo', trecho: como(p.i, p.n) });
+    for (const m of s.matchAll(QUANTIA)) if (!dito.numeros.has(valor(m[1])) && !/^\s*lean/.test(s.slice(m.index + m[0].length))) achados.push({ tipo: 'numero', trecho: como(m.index, m[0].length) });
   }
-  const f = FILA.exec(s.replace(NAO_E_FILA, ''));
-  if (f && !CONTOU_FILA.test(dito.t)) achados.push({ tipo: 'fila', trecho: f[0] });
+  const f = FILA.exec(s.replace(NAO_E_FILA, t => ' '.repeat(t.length)));
+  if (f && !CONTOU_FILA.test(dito.t)) achados.push({ tipo: 'fila', trecho: como(f.index, f[0].length) });
   for (const m of s.matchAll(SISTEMA)) {
     const raiz = m[1].replace(/s$/, '').replace(/^e-?mail$/, 'e-?mail').replace(/^whats ?app$/, 'whats ?app|zap');
     const contou = /^(sistema|software|aplicativo)$/.test(raiz) ? CONTOU_SISTEMA.test(dito.t) || /\b(planilhas?|excel|e-?mails?|siged|siafi)\b/.test(dito.t) || /(?<!\b(?:nao|eu|so|que) )\bsei\b/.test(dito.t)
       : new RegExp(`\\b(?:${raiz === 'excel' || raiz === 'planilha' ? 'excel|planilha' : raiz})`).test(dito.t);
-    if (!contou) achados.push({ tipo: 'sistema', trecho: m[0] });
+    if (!contou) achados.push({ tipo: 'sistema', trecho: como(m.index, m[0].length) });
   }
   return achados;
 }

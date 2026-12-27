@@ -9,7 +9,7 @@
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const URL_GEMINI = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
 const BASE = require('./base.json');
-const { revisar, consertar } = require('./_lib/revisao');
+const { revisar, consertar, consertarSolto } = require('./_lib/revisao');
 const { conferir } = require('./_lib/conferir');
 
 const MAX_PERGUNTAS = 8, MIN_PERGUNTAS = 4;
@@ -162,6 +162,10 @@ function semEntidades(v) {
   return v;
 }
 
+const DIMENSOES = ['Fluxo e etapas', 'Exigências e documentos', 'Tempo e filas', 'Uso de tecnologia', 'Foco em quem é atendido'], NIVEIS = ['alto', 'médio', 'baixo'];
+const semAcento = t => String(t == null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const oficial = (v, lista) => lista.find(x => semAcento(x) === semAcento(v)) || consertar(v);
+
 // Só fica a base legal conferida: troca o código [Ln] pela norma, dispositivo e link oficial.
 function ajustarRelatorio(rel) {
   const lei = ref => {
@@ -176,11 +180,16 @@ function ajustarRelatorio(rel) {
   rel.sugestoes_site = (rel.sugestoes_site || []).map(n => semSigla(String(n))).filter(s => nomes.includes(s)).slice(0, 3);
   const nota = n => Math.max(1, Math.min(5, Math.round(Number(n) || 1)));
   rel.nota_geral = nota(rel.nota_geral);
-  rel.dimensoes = (rel.dimensoes || []).map(d => ({ ...d, nota: nota(d.nota) }));
+  // nomes fixos: a releitura não passa por eles, então valem os nossos, com acento
+  rel.dimensoes = (rel.dimensoes || []).map(d => ({ ...d, nome: oficial(d.nome, DIMENSOES), nota: nota(d.nota) }));
+  rel.fluxo = (rel.fluxo || []).map(f => ({ ...f, classe: oficial(f.classe, ['agrega valor', 'necessária', 'desperdício']) }));
+  rel.recomendacoes.forEach(r => { r.horizonte = oficial(r.horizonte, ['rápida', 'média', 'estrutural']); r.impacto = oficial(r.impacto, NIVEIS); r.esforco = oficial(r.esforco, NIVEIS); });
   return rel;
 }
 
-module.exports = async function handler(req, res) {
+module.exports = handler;
+module.exports.ajustarRelatorio = ajustarRelatorio;
+async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ erro: 'Método não permitido.' });
   const chave = process.env.GEMINI_API_KEY;
   if (!chave) return res.status(500).json({ erro: 'Chave de API não configurada no servidor.' });
@@ -199,17 +208,17 @@ module.exports = async function handler(req, res) {
         if (resta < 4000) throw new Error('sem tempo');
         return gemini(pr, esq, 8192, chave, resta);
       });
-      return res.status(200).json({ relatorio: conferir(pronto, p, respostas) });
+      return res.status(200).json({ relatorio: Object.assign(conferir(pronto, p, respostas), { texto_v: 2 }) });
     }
     if (respostas.length >= MAX_PERGUNTAS) return res.status(200).json({ pronto: true });
     const q = await gemini(promptPergunta(texto, respostas.length), ESQ_PERGUNTA, 600, chave);
     const pronto = respostas.length >= MIN_PERGUNTAS && (q.pronto || !limpar(q.pergunta, 5));
     return res.status(200).json(pronto ? { pronto: true } : {
-      pronto: false, pergunta: limpar(consertar(q.pergunta), 400), por_que: limpar(consertar(q.por_que), 300),
-      exemplos: (q.exemplos || []).map(e => limpar(consertar(e), 120)).filter(Boolean).slice(0, 4),
+      pronto: false, pergunta: limpar(consertarSolto(q.pergunta), 400), por_que: limpar(consertarSolto(q.por_que), 300),
+      exemplos: (q.exemplos || []).map(e => limpar(consertarSolto(e), 120)).filter(Boolean).slice(0, 4),
       numero: respostas.length + 1, maximo: MAX_PERGUNTAS,
     });
   } catch (e) {
     return res.status(502).json({ erro: 'Não consegui falar com a IA agora. Tente de novo em instantes.' });
   }
-};
+}

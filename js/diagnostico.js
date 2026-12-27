@@ -218,6 +218,7 @@
         '<h3>' + esc(R.titulo) + '</h3>' + (ehExemplo() ? '<span class="dg-selo">Exemplo fictício</span>' : '') + (est.processo.orgao ? '<p class="dg-sub">' + esc(est.processo.orgao) + (est.processo.estado ? ' · ' + esc(est.processo.estado) : '') + '</p>' : '') + '</div>' +
         '<div class="dg-nota"><b>' + R.nota_geral + '</b><span>de 5</span><small>' + ['', 'muito burocrático', 'burocrático', 'razoável', 'bom', 'enxuto'][R.nota_geral] + '</small></div></div>' +
       '<div class="dg-acoes-rel"><button class="btn-primary" id="dg-pdf">📄 Baixar em PDF</button><button class="hj-btn" id="dg-conversar">💬 Conversar com a IA sobre o diagnóstico</button></div>' +
+      ((R.texto_v || 1) < 2 ? '<p class="dg-aviso">Este diagnóstico foi feito antes da última melhoria do texto e pode ter palavras sem acento. <button class="dg-link" id="dg-atualizar">Gerar de novo com as mesmas respostas</button></p>' : '') +
       (R.revisado === false ? '<p class="dg-erro">A revisão automática do texto não terminou desta vez. Leia com atenção antes de usar.</p>' : '') +
       (aConferir(R).length ? '<h4>Confira antes de usar</h4><ul class="dg-lista">' + aConferir(R).map(function (x) { return '<li><span>' + esc(x) + '</span></li>'; }).join('') + '</ul>' : '') +
       '<h4>Resumo</h4><p>' + esc(R.resumo) + '</p>' +
@@ -331,6 +332,7 @@
     else if (b.id === 'dg-responder') { var v = $('dg-resposta').value.trim(); if (!v) return telaPergunta('Escreva uma resposta ou toque em "Não sei".'); responder(v); }
     else if (b.id === 'dg-naosei') responder('');
     else if (b.id === 'dg-gerar') gerar();
+    else if (b.id === 'dg-atualizar') { est.feitoCom = ''; gerar(); }   // o antigo só sai quando o novo chega
     else if (b.id === 'dg-tentar') proximaPergunta();
     else if (b.id === 'dg-voltar-form') { vez++; est.fase = 'form'; parte = 1; gravar(); telaForm(); }
     else if (b.id === 'dg-refazer') { est.fase = 'perguntas'; gravar(); telaPergunta(); }
@@ -363,7 +365,7 @@
   function pdfTexto(t) {
     // Antes de tirar, troca o que tem equivalente: acento separado da letra (comum em texto colado do Mac),
     // hífen e espaço especiais, setas e sinais. Sem isso a palavra saía sem acento ou grudada na outra.
-    return String(t == null ? '' : t).normalize('NFC')
+    return String(t == null ? '' : t).normalize('NFC').replace(/[\uFB00-\uFB06]/g, function (c) { return c.normalize('NFKC'); }) // "fi" e "fl" colados, comuns em texto copiado de PDF
       .replace(/[\u00A0\u2000-\u200A\u202F]/g, ' ').replace(/[\u2010\u2011\u2212]/g, '-')
       .replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s*[–—]\s*/g, ' - ').replace(/…/g, '...')
       .replace(/\s*[→⇒➜➔]\s*/g, ' > ').replace(/\s*≥\s*/g, ' no mínimo ').replace(/\s*≤\s*/g, ' no máximo ').replace(/\s*≈\s*/g, ' cerca de ')
@@ -545,6 +547,7 @@
     // anexo: o que foi informado
     novaPagina();
     titulo('Anexo: o que foi informado');
+    paragrafo('Texto como foi escrito por quem preencheu, sem correção.', {tam: 8.5, cor: COR.cinza, justo: false});
     ROTULOS.forEach(function (c) { if (est.processo[c[1]]) item(c[0], est.processo[c[1]]); });
     est.respostas.forEach(function (r, i) { item('Pergunta ' + (i + 1) + ': ' + r.pergunta, r.resposta || 'Não soube responder.'); });
 

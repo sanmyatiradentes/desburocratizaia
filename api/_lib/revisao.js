@@ -30,12 +30,13 @@ const COMO = (de, para) => de === de.toUpperCase() && de.length > 1 ? para.toUpp
 const FINAIS = [[/coes$/, 'ções'], [/cao$/, 'ção'], [/oes$/, 'ões'], [/ao$/, 'ão'], [/avel$/, 'ável'], [/aveis$/, 'áveis'], [/ivel$/, 'ível'], [/iveis$/, 'íveis']];
 const VIZINHA = [[/(análise|analise|consulta|conferência|autorização|aprovação|avaliação) (previa)(?!\p{L})/giu, 'prévia'], [/\b(na|a|em|de|da|boa|à) (pratica)(?!\p{L})/giu, 'prática'], [/\b(boas|as|das|nas) (praticas)(?!\p{L})/giu, 'práticas'], [/\b(a|na|da|de|em|para|uma|à) (analise)(?!\p{L})/giu, 'análise'],
   [/(^|[^\p{L}])(analise)(?= (?:prévia|técnica|jurídica|crítica|documental|manual|de)(?!\p{L}))/giu, 'análise', 1],
+  [/\b(de|da|uma|com|sem) (copia)(?!\p{L})/giu, 'cópia'],
   [/\b(em|na|a|da|de) (media)(?!\p{L})/giu, 'média'], [/(administração|gestão|política|segurança|saúde|compra|consulta|repartição|unidade|entidade) (publica)(?!\p{L})/giu, 'pública'],
   [/(políticas|compras|repartições|unidades|entidades|contratações) (publicas)(?!\p{L})/giu, 'públicas']];
 function acentuar(t) {
   let n = 0;
   let s = t.replace(/(?<![\p{L}\d@./_-])\p{L}{2,}(?![\p{L}\d@/_]|\.\p{L})/gu, p => {
-    if (!/^[A-Za-z]+$/.test(p)) return p;
+    if (!/^[A-Za-z]+$/.test(p) || /[a-z][A-Z]/.test(p)) return p;   // PolicIA e outros nomes próprios ficam
     const m = p.toLowerCase();
     let novo = Object.prototype.hasOwnProperty.call(ACENTOS, m) ? ACENTOS[m] : null;
     if (!novo && m.length > 3) for (const [de, para] of FINAIS) if (de.test(m)) { novo = m.replace(de, para); break; }
@@ -51,6 +52,13 @@ const verbos = t => t
   .replace(/(^|[^\p{L}])(não|que|também|isso|já|só) e (?=\p{L})/giu, '$1$2 é ')
   .replace(/(^|[^\p{L}])(não|que|já|também|processo|pedido|documento|equipe) esta (?=\p{L})/giu, '$1$2 está ')
   .replace(/(^|[^\p{L}])(e|E)sta (?=\p{L}+(?:ndo|ado|ada|ido|ida)(?!\p{L}))/gu, '$1$2stá ');
+
+// Um texto só que veio cru, no meio de outros certos: faltam pelo menos dois acentos e não há nenhum.
+const semNenhum = t => acentuar(String(t == null ? '' : t)).n >= 2 && !/[À-ÖØ-öø-ÿ]/.test(t);
+/** Pergunta e exemplo da entrevista: os mesmos consertos, sem a releitura da IA. */
+const consertarSolto = t => semNenhum(t) ? verbos(consertar(t)) : consertar(t);
+/** Resposta do chat: só os acentos, sem tocar em endereço, link nem formatação. */
+const acentuarChat = t => { const s = acentuar(String(t == null ? '' : t)).s; return semNenhum(t) ? verbos(s) : s; };
 
 function consertar(t) {
   t = acentuar(String(t == null ? '' : t)).s;
@@ -79,11 +87,20 @@ function textos(rel) {
 
 const palavras = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[a-z]{3,}/g) || [];
 const numeros = t => (t.match(/\d+(?:[.,]\d+)*/g) || []).sort().join(' ');
+// A releitura às vezes devolve sem acento o que já estava certo ("está" virava "esta"). Ortografia antiga (ideia, voo) pode mudar.
+function perdeAcento(antes, depois) {
+  const lista = t => t.toLowerCase().match(/\p{L}+/gu) || [], la = new Set(lista(antes)), ld = new Set(lista(depois));
+  return [...la].some(p => {
+    const sem = p.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return sem !== p && !/éi|ói|êe|ôo|ü/.test(p) && !ld.has(p) && ld.has(sem) && !la.has(sem);
+  });
+}
 function aceita(antes, depois) {
   if (!depois || numeros(antes) !== numeros(depois)) return false;
   if (depois.length < antes.length * 0.6 || depois.length > antes.length * 1.4 + 10) return false;
   const nao = t => (t.match(/(^|[^\p{L}])(não|nunca|sem|nem)(?!\p{L})/giu) || []).length;
   if (nao(antes) !== nao(depois)) return false;
+  if (perdeAcento(antes, depois)) return false;
   const a = palavras(antes), b = new Set(palavras(depois));
   // palavra com erro muda de forma: por isso basta a maioria continuar
   return a.length < 4 || a.filter(p => b.has(p)).length >= a.length * 0.6;
@@ -109,9 +126,9 @@ ${lista.map(([o, k], i) => `[${i}] ${o[k]}`).join('\n')}`;
  *  não alcançar a maioria deles, `revisado` também fica falso e a tela avisa. */
 async function revisar(rel, contado, pedir) {
   const lista = textos(rel);
-  const faltavam = lista.map(([o, k]) => acentuar(o[k]).n);
+  const faltavam = lista.map(([o, k]) => acentuar(o[k]).n), crus = lista.map(([o, k]) => semNenhum(o[k]));
   const semAcento = faltavam.reduce((a, b) => a + b, 0) >= 5;
-  lista.forEach(([o, k]) => { o[k] = consertar(o[k]); if (semAcento) o[k] = verbos(o[k]); });
+  lista.forEach(([o, k], i) => { o[k] = consertar(o[k]); if (semAcento || crus[i]) o[k] = verbos(o[k]); });
   rel.revisado = false; rel.contradicoes = [];
   const meio = Math.ceil(lista.length / 2);
   const partes = semAcento ? [[0, meio - 1], [meio, lista.length - 1]] : [null];
@@ -129,4 +146,4 @@ async function revisar(rel, contado, pedir) {
   return rel;
 }
 
-module.exports = { consertar, acentuar, aceita, revisar };
+module.exports = { consertar, consertarSolto, acentuarChat, acentuar, aceita, revisar };

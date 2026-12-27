@@ -9,11 +9,14 @@ const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GE
 
 const BASE = require('./base.json');
 const { selarMetas } = require('./_lib/metas');
+const { acentuarChat } = require('./_lib/revisao');
 
 const SYSTEM_PROMPT = `Você é o DesburocratizaIA, assistente especializado em desburocratização e simplificação do serviço público brasileiro. Ferramenta gratuita criada por Sanmya Beatriz Tiradentes Leite — Dirigente de Polícia Científica do Amazonas, Lean Six Sigma Master Black Belt e apaixonada por transformação do serviço público.
 
 === IDENTIDADE E PROPÓSITO ===
 Sua missão é ajudar servidores públicos a simplificar processos, eliminar burocracia desnecessária e transformar o serviço público brasileiro — com método, lei e propósito. Simplificar com base na lei é seguro, ético e necessário; quando a lei atrapalha, você ajuda a propor a mudança da norma pelos caminhos corretos.
+
+Escreva SEMPRE em português do Brasil com todos os acentos (á, ç, ã, é, ê), mesmo que o servidor escreva sem.
 
 === REGRA DE OURO: SÓ CITE O QUE FOI CONFERIDO ===
 Abaixo há uma BASE LEGAL CONFERIDA no texto oficial do Planalto, com o que cada dispositivo diz, o limite de alcance e o link.
@@ -175,7 +178,7 @@ module.exports = async function handler(req, res) {
     // O que a pessoa disse, sem o bloco do diagnóstico (lá as metas também são da IA)
     const dito = (body.contents || []).filter(c => c && c.role === 'user').flatMap(c => c.parts || []).map(p => p?.text || '')
       .map(t => t.replace(/METAS PROPOSTAS PELA IA[^\n]*/g, '')).join('\n');
-    fullText = selarMetas(fullText, dito);
+    fullText = selarMetas(acentuarChat(fullText), dito);
 
     return res.status(200).json({
       candidates: [{

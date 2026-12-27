@@ -60,4 +60,7 @@ Object.assign(est, { fase: 'relatorio', relatorio: { titulo: 'Antigo', resumo: '
 r.disco.set('dbia_diag', JSON.stringify(est));
 const u = abrir(r.disco); assert.match(u.raiz.innerHTML, /Antigo/); await u.clicar('dg-refazer'); await u.clicar('dg-gerar');
 assert.equal(u.pedidos.length, 0); assert.match(u.raiz.innerHTML, /Antigo/);
+// diagnóstico antigo avisa que o texto pode estar sem acento e só chama a IA se a pessoa pedir
+const w = abrir(r.disco); assert.match(w.raiz.innerHTML, /dg-atualizar/); assert.equal(w.pedidos.length, 0);
+await w.clicar('dg-atualizar'); assert.deepEqual(w.pedidos, ['relatorio']); assert.match(w.raiz.innerHTML, /D1/);
 console.log('voltar: ok');

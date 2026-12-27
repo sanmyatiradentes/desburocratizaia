@@ -53,4 +53,13 @@ for (const t of [/^O prazo difere/, /tempo de hoje citado \(10 dias\)/, /fila ou
   assert.ok(rel.conferir.some(x => t.test(x)), String(t));
 const limpo = conferir({ resumo: 'Tudo certo.', indicadores: [{ meta: 'x' }] }, { etapas: 'pede e recebe' }, []);
 assert.deepEqual(limpo.conferir, ['Falta saber: Quanto tempo o processo leva hoje, do pedido à entrega?', 'As metas são sugestão da IA. O gestor precisa validar antes de adotar.']);
+// o trecho citado no aviso sai como foi escrito, com acento
+const trechos = (f, q = {}) => naoContado(f, oQueContou(q, [])).map(a => a.trecho);
+assert.deepEqual(trechos('Fica três dias parado.'), ['três dias', 'parado']);
+assert.deepEqual(trechos('Leva vinte e cinco dias e recebe 40 solicitações por mês.'), ['vinte e cinco dias', '40 solicitações']);
+assert.deepEqual(trechos('Demora 1 mês; são 12 certidões.'), ['1 mês', '12 certidões']);
+assert.deepEqual(trechos('É o que se espera: há fila na recepção.'), ['fila']);
+assert.deepEqual(trechos('Fica tre\u0302s dias na mesa.'), ['três dias']);         // acento separado da letra
+const av = conferir({ resumo: 'O RH demora três dias e junta 40 solicitações.' }, { etapas: 'pede e recebe' }, []).conferir.join(' ');
+assert.ok(av.includes('(três dias)') && av.includes('(40 solicitações)') && !/tres dias|solicitacoes/.test(av));
 console.log('conferir: ok');
