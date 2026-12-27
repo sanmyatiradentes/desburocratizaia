@@ -188,6 +188,8 @@
         '<h3>' + esc(R.titulo) + '</h3>' + (ehExemplo() ? '<span class="dg-selo">Exemplo fictício</span>' : '') + (est.processo.orgao ? '<p class="dg-sub">' + esc(est.processo.orgao) + (est.processo.estado ? ' · ' + esc(est.processo.estado) : '') + '</p>' : '') + '</div>' +
         '<div class="dg-nota"><b>' + R.nota_geral + '</b><span>de 5</span><small>' + ['', 'muito burocrático', 'burocrático', 'razoável', 'bom', 'enxuto'][R.nota_geral] + '</small></div></div>' +
       '<div class="dg-acoes-rel"><button class="btn-primary" id="dg-pdf">📄 Baixar em PDF</button><button class="hj-btn" id="dg-conversar">💬 Conversar com a IA sobre o diagnóstico</button></div>' +
+      (R.revisado === false ? '<p class="dg-erro">A revisão automática do texto não terminou desta vez. Leia com atenção antes de usar.</p>' : '') +
+      ((R.contradicoes || []).length ? '<h4>Confira antes de usar</h4><ul class="dg-lista">' + R.contradicoes.map(function (x) { return '<li><span>' + esc(x) + '</span></li>'; }).join('') + '</ul>' : '') +
       '<h4>Resumo</h4><p>' + esc(R.resumo) + '</p>' +
       '<h4>Como o processo está</h4><ul class="dg-dims">' + (R.dimensoes || []).map(function (x) {
         return '<li><div><b>' + esc(x.nome) + '</b>' + bolinhas(x.nota) + '</div><span>' + esc(x.comentario) + '</span></li>'; }).join('') + '</ul>' +
@@ -216,7 +218,7 @@
 
   function telaGerando(erro) {
     raiz.innerHTML = passos(3) + '<div class="dg-caixa"><p class="dg-carregando">' +
-      (erro ? esc(erro) : 'Montando o seu diagnóstico… leva uns 15 segundos.') + '</p>' +
+      (erro ? esc(erro) : 'Montando o seu diagnóstico e revisando o texto… leva uns 30 segundos.') + '</p>' +
       (erro ? '<div class="dg-botoes"><button class="btn-primary" id="dg-gerar">Tentar de novo</button><button class="hj-btn" id="dg-refazer">Voltar às perguntas</button></div>' : '') + '</div>';
   }
 
@@ -426,6 +428,8 @@
     var info = [est.processo.orgao, est.processo.estado, 'Gerado em ' + data].filter(Boolean).join('  ·  ');
     paragrafo(info, {tam: 9, cor: COR.cinza, justo: false, depois: 4});
 
+    if (R.revisado === false) paragrafo('A revisão automática do texto não terminou. Leia com atenção antes de usar.', {tam: 9.5, cor: COR.desp, justo: false, depois: 3});
+    if ((R.contradicoes || []).length) { titulo('Confira antes de usar'); R.contradicoes.forEach(function (x) { item(x, '', {marca: COR.desp}); }); }
     titulo('Resumo'); paragrafo(R.resumo, {tam: 10.5, depois: 3});
 
     titulo('Como o processo está');

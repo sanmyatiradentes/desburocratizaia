@@ -9,11 +9,12 @@
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const URL_GEMINI = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
 const BASE = require('./base.json');
+const { revisar } = require('./_lib/revisao');
 
 const MAX_PERGUNTAS = 8, MIN_PERGUNTAS = 4;
 
 const PAPEL = `Você é o DesburocratizaIA, especialista em simplificação do serviço público brasileiro (Lean, Kaizen, gestão de processos, design de serviços), criado por Sanmya Beatriz Tiradentes Leite, Lean Six Sigma Master Black Belt. Você conduz um DIAGNÓSTICO DE PROCESSO para um servidor público: primeiro entende o processo fazendo perguntas, depois entrega um diagnóstico que orienta as mudanças.
-Regras: português do Brasil com acentos normais (á, ç, ã, ê…), NUNCA entidades HTML como &aacute; ou &ccedil;, linguagem simples, de colega para colega. Nunca invente número de lei, decreto, artigo, acórdão ou dado. Não cite número de norma estadual ou municipal. Quando a lei diz "pode", não escreva "deve". Nunca prometa que alguém "não será punido". Quem decide é o gestor; em mudanças de alto impacto, sugira ouvir a assessoria jurídica.`;
+Regras: português do Brasil com acentos normais (á, ç, ã, ê…), NUNCA entidades HTML como &aacute; ou &ccedil;, linguagem simples, de colega para colega. Sem termos em inglês ("tempo total", não "lead time") e com porcentagem em algarismo (20%). Nunca invente número de lei, decreto, artigo, acórdão ou dado. Não cite número de norma estadual ou municipal. Quando a lei diz "pode", não escreva "deve". Nunca prometa que alguém "não será punido". Quem decide é o gestor; em mudanças de alto impacto, sugira ouvir a assessoria jurídica.`;
 
 function baseLegal() {
   return BASE.leis.map((l, i) => `[L${i}] ${l.norma}, ${l.dispositivo} — ${l.o_que_diz} LIMITE: ${l.limite}`).join('\n');
@@ -124,9 +125,10 @@ O QUE O SERVIDOR CONTOU:
 ${texto}`;
 }
 
-async function gemini(prompt, esquema, maxTokens, chave) {
+async function gemini(prompt, esquema, maxTokens, chave, limiteMs) {
   const r = await fetch(`${URL_GEMINI}?key=${chave}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
+    signal: limiteMs ? AbortSignal.timeout(limiteMs) : undefined,
     body: JSON.stringify({
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig: Object.assign({ temperature: 0.4, maxOutputTokens: maxTokens, responseMimeType: 'application/json' }, process.env.DIAG_SEM_ESQUEMA ? {} : { responseSchema: esquema }),
@@ -179,10 +181,17 @@ module.exports = async function handler(req, res) {
   if (!limpar(p.nome, 5) || !limpar(p.etapas || p.incomodo, 5)) return res.status(400).json({ erro: 'Conte pelo menos o nome do processo e como ele é hoje.' });
   const respostas = (Array.isArray(corpo.respostas) ? corpo.respostas : []).slice(0, MAX_PERGUNTAS);
   const texto = descreverProcesso(p, respostas);
+  const inicio = Date.now();
   try {
     if (corpo.acao === 'relatorio') {
       const rel = await gemini(promptRelatorio(texto), ESQ_RELATORIO, 8192, chave);
-      return res.status(200).json({ relatorio: ajustarRelatorio(rel) });
+      // releitura antes de mostrar; o que sobra do limite de 60 s da função, com folga
+      const resta = Math.min(25000, 52000 - (Date.now() - inicio));
+      const pronto = await revisar(ajustarRelatorio(rel), texto, (pr, esq) => {
+        if (resta < 4000) throw new Error('sem tempo');
+        return gemini(pr, esq, 8192, chave, resta);
+      });
+      return res.status(200).json({ relatorio: pronto });
     }
     if (respostas.length >= MAX_PERGUNTAS) return res.status(200).json({ pronto: true });
     const q = await gemini(promptPergunta(texto, respostas.length), ESQ_PERGUNTA, 600, chave);
