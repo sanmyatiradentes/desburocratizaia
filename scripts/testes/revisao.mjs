@@ -60,3 +60,9 @@ let vez = 0;
 const naSegunda = await revisar(novo(), '', async () => { if (!vez++) throw new Error('cortou'); return { correcoes: [], contradicoes: [] }; });
 assert.ok(naSegunda.revisado && vez === 2);
 console.log('acentos: ok');
+// maiúscula no começo, artigo que acompanha a troca e outros termos em inglês
+c('Checklist de documentos', 'Roteiro de conferência de documentos');
+c('Criar uma checklist para o protocolo', 'Criar um roteiro de conferência para o protocolo');
+c('O backlog cresce e o workflow trava', 'A fila acumulada cresce e o fluxo de trabalho trava');
+c('Montar um dashboard e um template', 'Montar um painel e um modelo');
+console.log('termos: ok');

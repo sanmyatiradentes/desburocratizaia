@@ -10,6 +10,7 @@ const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const URL_GEMINI = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
 const BASE = require('./base.json');
 const { revisar, consertar } = require('./_lib/revisao');
+const { conferir } = require('./_lib/conferir');
 
 const MAX_PERGUNTAS = 8, MIN_PERGUNTAS = 4;
 
@@ -75,9 +76,11 @@ const ESQ_RELATORIO = {
       nome: { type: 'STRING' }, como_medir: { type: 'STRING' }, meta: { type: 'STRING' } }, required: ['nome', 'como_medir', 'meta'] } },
     cuidados: { type: 'ARRAY', items: { type: 'STRING' } },
     primeiro_passo: { type: 'STRING' },
+    suposicoes: { type: 'ARRAY', items: { type: 'STRING' } },
+    perguntas_em_aberto: { type: 'ARRAY', items: { type: 'STRING' } },
     sugestoes_site: { type: 'ARRAY', items: { type: 'STRING' } },
   },
-  required: ['titulo', 'resumo', 'nota_geral', 'dimensoes', 'fluxo', 'desperdicios', 'causas', 'recomendacoes', 'base_legal', 'indicadores', 'cuidados', 'primeiro_passo'],
+  required: ['titulo', 'resumo', 'nota_geral', 'dimensoes', 'fluxo', 'desperdicios', 'causas', 'recomendacoes', 'base_legal', 'indicadores', 'cuidados', 'primeiro_passo', 'suposicoes', 'perguntas_em_aberto'],
 };
 
 function promptPergunta(texto, n) {
@@ -92,7 +95,7 @@ Leia o que o servidor contou e faça A PRÓXIMA pergunta, só uma, a que mais fa
 - a norma interna que criou as exigências (portaria, instrução), se houver;
 - o que o cidadão ou o setor que pede reclama, e o volume por mês;
 - quem decide sobre mudar o processo.
-Pergunta curta, clara, uma coisa por vez, sem jargão (se usar um termo técnico, explique). Não repita o que já foi respondido. Em "por_que", diga em uma frase curta por que essa informação ajuda. Em "exemplos", dê de 2 a 4 respostas curtas possíveis, para a pessoa tocar se servir (ou lista vazia se não couber).
+Pergunta curta, clara, uma coisa por vez, sem jargão (se usar um termo técnico, explique). Não repita o que já foi respondido. Não afirme na pergunta algo que a pessoa não contou (sistema, fila, prazo): pergunte. Em "por_que", diga em uma frase curta por que essa informação ajuda. Em "exemplos", dê de 2 a 4 respostas curtas possíveis, para a pessoa tocar se servir (ou lista vazia se não couber).
 ${n >= MIN_PERGUNTAS ? 'Se já tiver informação suficiente para um diagnóstico útil, responda pronto=true (e pergunta vazia).' : 'Ainda não encerre: pronto=false.'}
 
 O QUE O SERVIDOR CONTOU:
@@ -103,6 +106,7 @@ function promptRelatorio(texto) {
   return `${PAPEL}
 
 ETAPA: DIAGNÓSTICO. Com base no que o servidor contou, entregue o diagnóstico do processo. Seja concreto e fiel ao que foi dito: não invente números, prazos ou fatos; quando faltar informação, diga "a confirmar".
+NÃO INVENTE A SITUAÇÃO DE HOJE: tempo de espera, tempo por etapa, fila, volume, sistema (SEI, planilha, e-mail), documento ou assinatura só entram se o servidor contou. No fluxo, só as etapas contadas. Se ele não falou de espera ou de fila, escreva "você não contou se há espera; a confirmar" em vez de afirmar que há. "Não soube responder" é informação que falta, não é um problema encontrado.
 
 Campos:
 - titulo: "Diagnóstico — <nome curto do processo>".
@@ -116,6 +120,8 @@ Campos:
 - indicadores: 3 ou 4, com como medir e meta realista (é uma proposta sua para o gestor validar; não escreva como se o órgão já a tivesse adotado).
 - cuidados: 2 a 4 cuidados (exigências que precisam ficar por lei ou controle real, quem precisa aprovar, comunicar a equipe e o cidadão, não criar controle novo que vire burocracia).
 - primeiro_passo: uma ação concreta para fazer nesta semana.
+- suposicoes: até 4 frases curtas com o que você precisou supor sobre o processo para chegar ao diagnóstico (lista vazia se não supôs nada).
+- perguntas_em_aberto: até 4 perguntas curtas sobre o que o servidor não contou e que mudaria o diagnóstico.
 - sugestoes_site: até 3 nomes EXATOS de ferramentas ou trilhas do site, da lista abaixo, que ajudam neste caso.
 
 BASE LEGAL CONFERIDA:
@@ -193,7 +199,7 @@ module.exports = async function handler(req, res) {
         if (resta < 4000) throw new Error('sem tempo');
         return gemini(pr, esq, 8192, chave, resta);
       });
-      return res.status(200).json({ relatorio: pronto });
+      return res.status(200).json({ relatorio: conferir(pronto, p, respostas) });
     }
     if (respostas.length >= MAX_PERGUNTAS) return res.status(200).json({ pronto: true });
     const q = await gemini(promptPergunta(texto, respostas.length), ESQ_PERGUNTA, 600, chave);

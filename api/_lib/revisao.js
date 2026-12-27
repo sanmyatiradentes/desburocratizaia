@@ -15,7 +15,13 @@ const TERMOS = [[/\s*\((?:DOWNTIME|VSM)\)/gi, ''], [/\bmapa do fluxo de valor\s*
   [/\b8 desperdícios\s*[-–,]?\s*DOWNTIME\b/gi, '8 desperdícios'], [/\bDOWNTIME\b/g, '8 desperdícios'], [/\bdown[\s-]?time\b/gi, 'tempo parado'],
   [/\bcheck[\s-]?list(s?)\b/gi, 'roteiro$1 de conferência'], [/\bpara (?:o )?download\b/gi, 'para baixar'], [/\bfazer (?:o )?download (?:d([oa]s?)|de)(?=\s)/gi, (t, a) => COMO(t, a ? `baixar ${a}` : 'baixar')], [/\bfazer (?:o )?download\b/gi, t => COMO(t, 'baixar o arquivo')],
   [/\blead[\s-]?time\b/gi, 'tempo total'], [/\bcycle[\s-]?time\b/gi, 'tempo de execução'], [/\bquick wins?\b/gi, 'ganhos rápidos'],
-  [/\bbacklog\b/gi, 'fila acumulada'], [/\bfeedback\b/gi, 'retorno'], [/\bstakeholders?\b/gi, 'envolvidos']];
+  [/\bbacklog\b/gi, 'fila acumulada'], [/\bfeedback\b/gi, 'retorno'], [/\bstakeholders?\b/gi, 'envolvidos'],
+  [/\bwork[\s-]?flows?\b/gi, 'fluxo de trabalho'], [/\bdashboards?\b/gi, 'painel'], [/\btemplate(s?)\b/gi, 'modelo$1'], [/\bdead[\s-]?lines?\b/gi, 'prazo'],
+  [/\bcompliance\b/gi, 'conformidade'], [/\bfollow[\s-]?ups?\b/gi, 'acompanhamento'], [/\btakt[\s-]?time\b/gi, 'ritmo da demanda'], [/\bbrainstorming\b/gi, 'levantamento de ideias']];
+// O artigo acompanha a troca: "uma checklist" vira "um roteiro", "o backlog" vira "a fila acumulada"
+const MASC = { a: 'o', as: 'os', uma: 'um', da: 'do', das: 'dos', na: 'no', nas: 'nos', pela: 'pelo' };
+const FEM = { o: 'a', um: 'uma', do: 'da', no: 'na', pelo: 'pela' };
+const ARTIGOS = [[/(?<!\p{L})(as?|uma|das?|nas?|pela) (check[\s-]?lists?)(?!\p{L})/giu, MASC], [/(?<!\p{L})(o|um|do|no|pelo) (backlog)(?!\p{L})/giu, FEM]];
 
 // Acento que falta. A lista (acentos.json) só tem palavras que não existem sem acento, tiradas do conteúdo do site;
 // "publica", "analise", "esta" e outras que existem dos dois jeitos só mudam quando a palavra vizinha não deixa dúvida.
@@ -51,7 +57,12 @@ function consertar(t) {
   let s = String(t == null ? '' : t)
     .replace(PORCENTO, (_, antes, dezena, n) => `${antes}${(dezena ? DEZ[dezena.toLowerCase()] : 0) + VALOR[n.toLowerCase()]}%`)
     .replace(/(\d)\s+por\s+cento(?!\p{L})/giu, '$1%').replace(/(\d)\s+%/g, '$1%');
-  for (const [de, para] of TERMOS) s = s.replace(de, para);
+  for (const [de, certo] of ARTIGOS) s = s.replace(de, (_, a, termo) => `${COMO(a, certo[a.toLowerCase()])} ${termo}`);
+  // "Checklist" no começo da frase vira "Roteiro", com maiúscula
+  for (const [de, para] of TERMOS) s = s.replace(de, typeof para === 'function' ? para : (t, g) => {
+    const novo = para.replace('$1', typeof g === 'string' ? g : '');
+    return /^\p{Lu}\p{Ll}/u.test(t) ? novo.charAt(0).toUpperCase() + novo.slice(1) : novo;
+  });
   return s.replace(/(^|[^\p{L}])(de|do|da|que|o|a|os|as|em|no|na|para|com|e|um|uma)\s+\2(?!\p{L})/giu, '$1$2')
     .replace(/\s+([,.;:!?])/g, '$1').replace(/([,;:])\1+/g, '$1').replace(/[ \t]{2,}/g, ' ').trim();
 }
@@ -62,7 +73,7 @@ const CAMPOS = { dimensoes: ['comentario'], fluxo: ['etapa', 'comentario'], desp
 function textos(rel) {
   const l = ['titulo', 'resumo', 'primeiro_passo'].filter(k => typeof rel[k] === 'string').map(k => [rel, k]);
   for (const c in CAMPOS) for (const it of rel[c] || []) for (const k of CAMPOS[c]) if (typeof it[k] === 'string') l.push([it, k]);
-  (rel.cuidados || []).forEach((x, i) => { if (typeof x === 'string') l.push([rel.cuidados, i]); });
+  for (const c of ['cuidados', 'suposicoes', 'perguntas_em_aberto']) (rel[c] || []).forEach((x, i) => { if (typeof x === 'string') l.push([rel[c], i]); });
   return l;
 }
 

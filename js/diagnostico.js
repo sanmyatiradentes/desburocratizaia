@@ -15,6 +15,30 @@
   function gravar() { try { localStorage.setItem(CHAVE, JSON.stringify(est)); } catch (e) {} mostrarFicha(); }
   var est = ler() || {fase: 'form', processo: {}, respostas: [], atual: null, relatorio: null};
 
+  // ---------- diagnóstico já feito: voltar mostra o que está guardado, sem chamar a IA de novo ----------
+  function assinatura() {
+    return JSON.stringify([CAMPOS.map(function (c) { return est.processo[c] || ''; }), est.respostas.map(function (r) { return [r.pergunta, r.resposta]; })]);
+  }
+  function jaFeito() { return !!est.relatorio && est.feitoCom === assinatura(); }
+  if (est.fase === 'relatorio' && est.relatorio && !est.feitoCom) est.feitoCom = assinatura(); // guardado antes desta conferência
+  var gerando = '', vez = 0; // diagnóstico em andamento e número do último pedido de pergunta
+  // cada tela vira um passo do botão Voltar do navegador
+  function passoNavegador(fase) {
+    try {
+      if (!history.state || !history.state.dg) history.replaceState({dg: fase === 'relatorio' ? 'perguntas' : 'form'}, '');
+      if (history.state.dg !== fase) history.pushState({dg: fase}, '');
+    } catch (e) {}
+  }
+  window.addEventListener('popstate', function (e) {
+    var alvo = e.state && e.state.dg;
+    if (!alvo || alvo === est.fase) return;
+    vez++;
+    if (alvo === 'relatorio' && jaFeito()) mostrarFeito();
+    else if (alvo === 'perguntas' && (est.atual || est.respostas.length)) { est.fase = 'perguntas'; gravar(); telaPergunta(); }
+    else if (alvo === 'form') { est.fase = 'form'; gravar(); telaForm(); }
+  });
+  function mostrarFeito() { est.fase = 'relatorio'; gravar(); telaRelatorio(); passoNavegador('relatorio'); }
+
   // Exemplo inteiro inventado, para a pessoa ver como preencher. Fica marcado na tela, no PDF e no chat.
   var EXEMPLO = {
     nome: 'Emissão de certidão de tempo de serviço',
@@ -140,7 +164,7 @@
       '<div class="dg-botoes">' +
         (parte < 3 ? '<button class="btn-primary" id="dg-avancar">Continuar</button>' : '<button class="btn-primary" id="dg-comecar">Começar o diagnóstico</button>') +
         (parte > 1 ? '<button class="hj-btn" id="dg-parte-voltar">‹ Voltar</button>' : '') + '</div>' +
-      '<p class="dg-priv">Não coloque nomes de pessoas nem dados pessoais. As respostas vão para a IA (Google Gemini) só para montar o diagnóstico; nada fica guardado no servidor, só no seu aparelho.</p>' +
+      '<p class="dg-priv">Não coloque nomes de pessoas nem dados pessoais. O que você escreve passa pelo nosso servidor e vai para a IA do Google (Gemini), que faz as perguntas e monta o diagnóstico. O nosso servidor não guarda nada: o rascunho e o resultado ficam neste aparelho, até você tocar em “Recomeçar” ou “Fazer outro diagnóstico”.</p>' +
       '</div>';
   }
 
@@ -151,8 +175,8 @@
       '</ol></details>';
   }
 
-  function telaPergunta(erro) {
-    var q = est.atual;
+  function telaPergunta(erro, carregando) {
+    var q = est.atual, feito = jaFeito();
     raiz.innerHTML = passos(2) +
       '<div class="dg-caixa">' + historico() +
       (q ? '<div class="dg-pergunta">' +
@@ -165,9 +189,12 @@
         '<div class="dg-botoes">' +
           '<button class="btn-primary" id="dg-responder">Responder</button>' +
           '<button class="hj-btn" id="dg-naosei">Não sei</button>' +
-          (est.respostas.length >= 3 ? '<button class="hj-btn" id="dg-gerar">Gerar o diagnóstico agora</button>' : '') +
+          (est.respostas.length >= 3 ? '<button class="hj-btn" id="dg-gerar">' + (feito ? 'Ver o diagnóstico já feito' : 'Gerar o diagnóstico agora') + '</button>' : '') +
         '</div></div>'
-      : '<p class="dg-carregando">' + (erro ? esc(erro) : 'Pensando na próxima pergunta…') + '</p>' +
+      : !erro && !carregando ? '<p class="dg-intro">' + (feito ? 'O diagnóstico com estas respostas já está pronto.' : 'Suas respostas estão guardadas.') + '</p><div class="dg-botoes">' +
+        '<button class="btn-primary" id="dg-gerar">' + (feito ? 'Ver o diagnóstico já feito' : 'Gerar o diagnóstico') + '</button>' +
+        (feito || est.completo ? '' : '<button class="hj-btn" id="dg-tentar">Continuar as perguntas</button>') + '</div>'
+      : '<p class="' + (erro ? 'dg-erro' : 'dg-carregando') + '">' + (erro ? esc(erro) : 'Pensando na próxima pergunta…') + '</p>' +
         (erro ? '<div class="dg-botoes"><button class="btn-primary" id="dg-tentar">Tentar de novo</button></div>' : '')) +
       '<div class="dg-rodape"><button class="dg-link" id="dg-voltar-form">‹ Corrigir o que contei</button><button class="dg-link" id="dg-recomecar">Recomeçar</button></div>' +
       '</div>';
@@ -177,6 +204,9 @@
   var NOMES_HOR = {'rápida': 'Rápidas (até 30 dias)', 'média': 'Médio prazo (até 6 meses)', 'estrutural': 'Estruturais'};
   function bolinhas(n) { var s = ''; for (var i = 1; i <= 5; i++) s += '<i class="' + (i <= n ? 'on' : '') + '"></i>'; return '<span class="dg-bol" aria-label="' + n + ' de 5">' + s + '</span>'; }
   function classeFluxo(c) { return c === 'agrega valor' ? 'valor' : c === 'necessária' ? 'nec' : 'desp'; }
+
+  // diagnóstico guardado antes do quadro completo só tem as contradições
+  function aConferir(R) { return R.conferir || R.contradicoes || []; }
 
   function telaRelatorio() {
     var R = est.relatorio, d = new Date(est.data || Date.now());
@@ -189,7 +219,7 @@
         '<div class="dg-nota"><b>' + R.nota_geral + '</b><span>de 5</span><small>' + ['', 'muito burocrático', 'burocrático', 'razoável', 'bom', 'enxuto'][R.nota_geral] + '</small></div></div>' +
       '<div class="dg-acoes-rel"><button class="btn-primary" id="dg-pdf">📄 Baixar em PDF</button><button class="hj-btn" id="dg-conversar">💬 Conversar com a IA sobre o diagnóstico</button></div>' +
       (R.revisado === false ? '<p class="dg-erro">A revisão automática do texto não terminou desta vez. Leia com atenção antes de usar.</p>' : '') +
-      ((R.contradicoes || []).length ? '<h4>Confira antes de usar</h4><ul class="dg-lista">' + R.contradicoes.map(function (x) { return '<li><span>' + esc(x) + '</span></li>'; }).join('') + '</ul>' : '') +
+      (aConferir(R).length ? '<h4>Confira antes de usar</h4><ul class="dg-lista">' + aConferir(R).map(function (x) { return '<li><span>' + esc(x) + '</span></li>'; }).join('') + '</ul>' : '') +
       '<h4>Resumo</h4><p>' + esc(R.resumo) + '</p>' +
       '<h4>Como o processo está</h4><ul class="dg-dims">' + (R.dimensoes || []).map(function (x) {
         return '<li><div><b>' + esc(x.nome) + '</b>' + bolinhas(x.nota) + '</div><span>' + esc(x.comentario) + '</span></li>'; }).join('') + '</ul>' +
@@ -217,7 +247,7 @@
   }
 
   function telaGerando(erro) {
-    raiz.innerHTML = passos(3) + '<div class="dg-caixa"><p class="dg-carregando">' +
+    raiz.innerHTML = passos(3) + '<div class="dg-caixa"><p class="' + (erro ? 'dg-erro' : 'dg-carregando') + '">' +
       (erro ? esc(erro) : 'Montando o seu diagnóstico e revisando o texto… leva uns 30 segundos.') + '</p>' +
       (erro ? '<div class="dg-botoes"><button class="btn-primary" id="dg-gerar">Tentar de novo</button><button class="hj-btn" id="dg-refazer">Voltar às perguntas</button></div>' : '') + '</div>';
   }
@@ -231,27 +261,38 @@
   // ---------- fluxo ----------
 
   async function proximaPergunta() {
-    est.atual = null; telaPergunta();
+    var n = ++vez;
+    est.atual = null; est.fase = 'perguntas'; telaPergunta('', true);
     try {
       var j = await chamar({acao: 'pergunta', processo: est.processo, respostas: est.respostas});
-      if (j.pronto) return gerar();
+      if (n !== vez) return; // a pessoa já saiu desta tela
+      if (j.pronto) { est.completo = true; return gerar(); }
       est.atual = j; gravar(); telaPergunta();
-    } catch (e) { telaPergunta(e.message); }
+    } catch (e) { if (n === vez) telaPergunta(e.message); }
   }
 
   async function gerar() {
-    est.fase = 'gerando'; telaGerando();
+    var com = assinatura();
+    if (jaFeito()) { mostrarFeito(); raiz.scrollIntoView({behavior: 'smooth', block: 'start'}); return; }
+    gravar(); est.fase = 'gerando'; telaGerando();
     raiz.scrollIntoView({behavior: 'smooth', block: 'start'});
+    if (gerando === com) return; // já está sendo montado
+    gerando = com;
     try {
       var j = await chamar({acao: 'relatorio', processo: est.processo, respostas: est.respostas});
-      est.relatorio = j.relatorio; est.fase = 'relatorio'; est.data = Date.now(); gravar(); telaRelatorio();
+      if (assinatura() !== com) return; // mudou o que foi contado enquanto montava
+      est.relatorio = j.relatorio; est.feitoCom = com; est.data = Date.now();
+      if (est.fase !== 'gerando') { gravar(); if (est.fase === 'perguntas' && !est.atual) telaPergunta(); return; }
+      mostrarFeito();
       raiz.scrollIntoView({behavior: 'smooth', block: 'start'});
-    } catch (e) { telaGerando(e.message); }
+    } catch (e) { if (est.fase === 'gerando' && assinatura() === com) telaGerando(e.message); }
+    finally { if (gerando === com) gerando = ''; }
   }
 
   function responder(texto) {
     if (!est.atual) return;
     est.respostas.push({pergunta: est.atual.pergunta, resposta: texto});
+    est.atual = null; est.completo = false;
     gravar(); proximaPergunta();
   }
 
@@ -266,7 +307,11 @@
       if (!est.processo.nome) { parte = 1; return telaForm('Diga qual é o processo.'); }
       if (!est.processo.etapas) { parte = 2; return telaForm('Conte como ele é hoje, passo a passo.'); }
       if (!consentido()) { var cb = $('consent-banner'); if (cb) cb.classList.remove('hidden'); return telaForm('Para usar a IA, aceite o aviso de privacidade no rodapé da tela.'); }
-      est.fase = 'perguntas'; est.respostas = []; est.relatorio = null; gravar(); proximaPergunta();
+      if (jaFeito()) return mostrarFeito();
+      var contado = JSON.stringify(est.processo);
+      est.fase = 'perguntas';
+      if (est.contado === contado && (est.atual || est.respostas.length)) { gravar(); passoNavegador('perguntas'); return telaPergunta(); }
+      est.contado = contado; est.respostas = []; est.atual = null; est.completo = false; est.relatorio = null; gravar(); passoNavegador('perguntas'); proximaPergunta();
     }
     else if (b.id === 'dg-avancar') {
       colher(); gravar(); levarContexto();
@@ -287,10 +332,11 @@
     else if (b.id === 'dg-naosei') responder('');
     else if (b.id === 'dg-gerar') gerar();
     else if (b.id === 'dg-tentar') proximaPergunta();
-    else if (b.id === 'dg-voltar-form') { est.fase = 'form'; parte = 1; gravar(); telaForm(); }
-    else if (b.id === 'dg-refazer') { est.fase = 'perguntas'; gravar(); if (est.atual) telaPergunta(); else proximaPergunta(); }
+    else if (b.id === 'dg-voltar-form') { vez++; est.fase = 'form'; parte = 1; gravar(); telaForm(); }
+    else if (b.id === 'dg-refazer') { est.fase = 'perguntas'; gravar(); telaPergunta(); }
     else if (b.id === 'dg-recomecar') {
       if (!confirm('Começar um diagnóstico novo? O atual será apagado deste aparelho.')) return;
+      vez++;
       est = {fase: 'form', processo: {}, respostas: [], atual: null, relatorio: null}; parte = 1; gravar(); telaForm();
     }
     else if (b.id === 'dg-pdf') baixarPdf(b);
@@ -429,7 +475,7 @@
     paragrafo(info, {tam: 9, cor: COR.cinza, justo: false, depois: 4});
 
     if (R.revisado === false) paragrafo('A revisão automática do texto não terminou. Leia com atenção antes de usar.', {tam: 9.5, cor: COR.desp, justo: false, depois: 3});
-    if ((R.contradicoes || []).length) { titulo('Confira antes de usar'); R.contradicoes.forEach(function (x) { item(x, '', {marca: COR.desp}); }); }
+    if (aConferir(R).length) { titulo('Confira antes de usar'); aConferir(R).forEach(function (x) { item(x, '', {marca: COR.desp}); }); }
     titulo('Resumo'); paragrafo(R.resumo, {tam: 10.5, depois: 3});
 
     titulo('Como o processo está');
