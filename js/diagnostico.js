@@ -12,8 +12,64 @@
 
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
   function ler() { try { return JSON.parse(localStorage.getItem(CHAVE)) || null; } catch (e) { return null; } }
-  function gravar() { try { localStorage.setItem(CHAVE, JSON.stringify(est)); } catch (e) {} }
+  function gravar() { try { localStorage.setItem(CHAVE, JSON.stringify(est)); } catch (e) {} mostrarFicha(); }
   var est = ler() || {fase: 'form', processo: {}, respostas: [], atual: null, relatorio: null};
+
+  // Exemplo inteiro inventado, para a pessoa ver como preencher. Fica marcado na tela, no PDF e no chat.
+  var EXEMPLO = {
+    nome: 'Emissão de certidão de tempo de serviço',
+    orgao: 'Prefeitura de Vila Exemplo, setor de recursos humanos',
+    entrada: 'O servidor que vai se aposentar',
+    saida: 'A certidão assinada',
+    participantes: 'Protocolo, recursos humanos, arquivo e chefia',
+    etapas: 'O servidor preenche um requerimento em papel no protocolo. O protocolo manda para o RH uma vez por dia. O RH pede a pasta ao arquivo e espera. Com a pasta, digita os períodos numa planilha, imprime e manda para a chefia conferir. A chefia assina e devolve ao protocolo, que liga para o servidor buscar.',
+    tempo: 'Uns 25 dias',
+    volume: '30 por mês',
+    incomodo: 'A pasta demora a chegar do arquivo e muitos pedidos voltam porque falta documento.'
+  };
+  function ehExemplo() { return !!est.processo.nome && (est.processo.etapas === EXEMPLO.etapas || est.processo.nome === EXEMPLO.nome && !est.processo.etapas); }
+
+  // Frase que vai ser emendada em outra: sempre com ponto no fim e sem espaço sobrando.
+  function ponto(t) { t = String(t == null ? '' : t).replace(/\s+/g, ' ').trim(); return !t || /[.!?…]["”')]?$/.test(t) ? t : t.replace(/[;:,]$/, '') + '.'; }
+  function maiuscula(t) { t = String(t == null ? '' : t).trim(); return t.charAt(0).toUpperCase() + t.slice(1); }
+  var SELO = 'sugestão da IA, valide';
+
+  // ---------- o que já foi contado segue para o chat (Estado, órgão e respostas) ----------
+  function levarContexto() {
+    if (ehExemplo()) return; // dado inventado não entra no contexto da pessoa
+    [['estado', '.ctx-estado'], ['orgao', '.ctx-orgao']].forEach(function (c) {
+      if (est.processo[c[0]]) document.querySelectorAll(c[1]).forEach(function (i) { i.value = est.processo[c[0]]; });
+    });
+  }
+  var ROTULOS = [['Processo', 'nome'], ['Órgão e setor', 'orgao'], ['Estado', 'estado'], ['Quem pede ou começa', 'entrada'], ['O que entrega no final', 'saida'],
+    ['Quem participa', 'participantes'], ['Como é hoje', 'etapas'], ['Tempo total', 'tempo'], ['Volume', 'volume'], ['O que mais incomoda', 'incomodo']];
+  function contextoParaChat() {
+    if (!est.processo.nome || !est.processo.etapas) return '';
+    var t = ehExemplo() ? ['EXEMPLO FICTÍCIO, não é um processo real.'] : [];
+    ROTULOS.forEach(function (c) { if (est.processo[c[1]]) t.push(c[0] + ': ' + String(est.processo[c[1]]).slice(0, 1500)); });
+    est.respostas.forEach(function (r) { t.push('Perguntado: ' + r.pergunta + ' Respondido: ' + (r.resposta || 'não soube responder')); });
+    var R = est.relatorio;
+    if (R) {
+      t.push('Resumo do diagnóstico: ' + R.resumo);
+      t.push('Ações do plano: ' + (R.recomendacoes || []).map(function (r) { return r.acao; }).join('; '));
+      t.push('METAS PROPOSTAS PELA IA (' + SELO + '): ' + (R.indicadores || []).map(function (x) { return x.nome + ': ' + x.meta; }).join('; ').replace(/\n/g, ' '));
+      t.push('Primeiro passo: ' + R.primeiro_passo);
+    }
+    return '[Diagnóstico do processo no site: ' + t.join('\n').slice(0, 9000) + ']';
+  }
+  var usarNoChat = true;
+  function mostrarFicha() {
+    var f = $('ctx-diag'); if (!f) return;
+    f.hidden = !contextoParaChat();
+    f.innerHTML = f.hidden ? '' : usarNoChat
+      ? '<span>O assistente já sabe o que você contou no diagnóstico: <b>' + esc(est.processo.nome) + '</b>' + (ehExemplo() ? ' (exemplo fictício)' : '') + '.</span><button type="button" data-ctx-diag="0">Não usar</button>'
+      : '<span>O assistente não está usando o seu diagnóstico.</span><button type="button" data-ctx-diag="1">Usar</button>';
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-ctx-diag]'); if (!b) return;
+    usarNoChat = b.dataset.ctxDiag === '1'; mostrarFicha();
+  });
+  window.dbiaDiagnostico = function () { return usarNoChat ? contextoParaChat() : ''; };
 
   function consentido() {
     try { if (typeof consentiu !== 'undefined' && consentiu) return true; } catch (e) {}
@@ -45,28 +101,45 @@
     return '<label class="dg-campo' + (tipo === 'area' ? ' largo' : '') + '"><span>' + rotulo + (obrig ? ' <b>*</b>' : '') + '</span>' + entrada + '</label>';
   }
 
+  // O formulário em três partes curtas; só a primeira pergunta e o passo a passo são obrigatórios.
+  var parte = 1;
+  var PARTES = {
+    1: ['Que processo é este?', ['nome', 'orgao', 'estado']],
+    2: ['Como ele funciona hoje?', ['etapas', 'entrada', 'saida', 'participantes']],
+    3: ['Quanto demora e o que incomoda? Se não souber, deixe em branco.', ['tempo', 'volume', 'incomodo']]
+  };
+  function colher() { CAMPOS.forEach(function (c) { var el = $('dg-' + c); if (el) est.processo[c] = el.value.trim(); }); }
+
   function telaForm(erro) {
-    if (!est.processo.estado) {
-      var ctx = document.querySelector('.ctx-estado');
-      if (ctx && ctx.value) est.processo.estado = ctx.value;
-    }
+    [['estado', '.ctx-estado'], ['orgao', '.ctx-orgao']].forEach(function (c) {
+      var ctx = document.querySelector(c[1]);
+      if (!est.processo[c[0]] && ctx && ctx.value) est.processo[c[0]] = ctx.value;
+    });
+    var CAMPO = {
+      nome: campo('nome', 'Qual é o processo?', 'Ex.: emissão de certidão', 'linha', true),
+      orgao: campo('orgao', 'Órgão e setor', 'Ex.: Saúde, setor financeiro'),
+      estado: campo('estado', 'Estado', 'Ex.: Amazonas'),
+      entrada: campo('entrada', 'Quem pede ou começa o processo?', 'Ex.: o cidadão, outro setor'),
+      saida: campo('saida', 'O que ele entrega no final?', 'Ex.: a certidão emitida'),
+      participantes: campo('participantes', 'Quem participa?', 'Ex.: protocolo, chefia, jurídico'),
+      etapas: campo('etapas', 'Conte passo a passo', 'Ex.: o pedido chega pelo protocolo, vai para a chefia assinar, depois…', 'area', true),
+      tempo: campo('tempo', 'Quanto tempo leva hoje, do pedido à entrega?', 'Ex.: uns 20 dias'),
+      volume: campo('volume', 'Quantos pedidos por mês?', 'Ex.: 40 por mês'),
+      incomodo: campo('incomodo', 'O que mais incomoda nesse processo?', 'Ex.: demora, papel demais, pedido que volta incompleto', 'area')
+    };
     raiz.innerHTML = passos(1) +
       '<div class="dg-caixa">' +
-      '<p class="dg-intro">Conte como o processo funciona hoje, do seu jeito. Depois a IA faz algumas perguntas, uma por vez, e monta o diagnóstico com o plano de mudança.</p>' +
-      '<div class="dg-grade">' +
-      campo('nome', 'Qual é o processo?', 'Ex.: emissão de certidão', 'linha', true) +
-      campo('orgao', 'Órgão e setor', 'Ex.: Saúde, setor financeiro') +
-      campo('estado', 'Estado', 'Ex.: Amazonas') +
-      campo('entrada', 'Quem pede ou começa o processo?', 'Ex.: o cidadão, outro setor') +
-      campo('saida', 'O que ele entrega no final?', 'Ex.: a certidão emitida') +
-      campo('participantes', 'Quem participa?', 'Ex.: protocolo, chefia, jurídico') +
-      campo('etapas', 'Como é hoje, passo a passo', 'Ex.: o pedido chega pelo protocolo, vai para a chefia assinar, depois…', 'area', true) +
-      campo('tempo', 'Quanto tempo leva hoje, do pedido à entrega?', 'Ex.: uns 20 dias') +
-      campo('volume', 'Quantos pedidos por mês?', 'Ex.: 40 por mês') +
-      campo('incomodo', 'O que mais incomoda nesse processo?', 'Ex.: demora, papel demais, pedido que volta incompleto', 'area') +
+      (parte === 1 ? '<p class="dg-intro">Conte como o processo funciona hoje, do seu jeito. Depois a IA faz algumas perguntas, uma por vez, e monta o diagnóstico com o plano de mudança.</p>' : '') +
+      (ehExemplo()
+        ? '<div class="dg-exemplo"><span><b>Exemplo fictício.</b> Nada aqui é real: serve para você ver como funciona.</span><button class="hj-btn" id="dg-limpar-exemplo">Limpar e contar o meu</button></div>'
+        : parte === 1 ? '<div class="dg-exemplo"><span>Quer ver como funciona antes?</span><button class="hj-btn" id="dg-exemplo">Preencher com um exemplo</button></div>' : '') +
+      '<div class="dg-num">Parte ' + parte + ' de 3</div><h3 class="dg-parte">' + PARTES[parte][0] + '</h3>' +
+      '<div class="dg-grade">' + PARTES[parte][1].map(function (c) { return CAMPO[c]; }).join('') +
       '</div>' +
       (erro ? '<p class="dg-erro">' + esc(erro) + '</p>' : '') +
-      '<div class="dg-botoes"><button class="btn-primary" id="dg-comecar">Começar o diagnóstico</button></div>' +
+      '<div class="dg-botoes">' +
+        (parte < 3 ? '<button class="btn-primary" id="dg-avancar">Continuar</button>' : '<button class="btn-primary" id="dg-comecar">Começar o diagnóstico</button>') +
+        (parte > 1 ? '<button class="hj-btn" id="dg-parte-voltar">‹ Voltar</button>' : '') + '</div>' +
       '<p class="dg-priv">Não coloque nomes de pessoas nem dados pessoais. As respostas vão para a IA (Google Gemini) só para montar o diagnóstico; nada fica guardado no servidor, só no seu aparelho.</p>' +
       '</div>';
   }
@@ -112,7 +185,7 @@
     raiz.innerHTML = passos(3) +
       '<div class="dg-caixa dg-rel">' +
       '<div class="dg-rel-topo"><div><div class="dg-num">Diagnóstico de processo · ' + d.toLocaleDateString('pt-BR') + '</div>' +
-        '<h3>' + esc(R.titulo) + '</h3>' + (est.processo.orgao ? '<p class="dg-sub">' + esc(est.processo.orgao) + (est.processo.estado ? ' · ' + esc(est.processo.estado) : '') + '</p>' : '') + '</div>' +
+        '<h3>' + esc(R.titulo) + '</h3>' + (ehExemplo() ? '<span class="dg-selo">Exemplo fictício</span>' : '') + (est.processo.orgao ? '<p class="dg-sub">' + esc(est.processo.orgao) + (est.processo.estado ? ' · ' + esc(est.processo.estado) : '') + '</p>' : '') + '</div>' +
         '<div class="dg-nota"><b>' + R.nota_geral + '</b><span>de 5</span><small>' + ['', 'muito burocrático', 'burocrático', 'razoável', 'bom', 'enxuto'][R.nota_geral] + '</small></div></div>' +
       '<div class="dg-acoes-rel"><button class="btn-primary" id="dg-pdf">📄 Baixar em PDF</button><button class="hj-btn" id="dg-conversar">💬 Conversar com a IA sobre o diagnóstico</button></div>' +
       '<h4>Resumo</h4><p>' + esc(R.resumo) + '</p>' +
@@ -122,7 +195,7 @@
         return '<li class="' + classeFluxo(f.classe) + '"><div><b>' + esc(f.etapa) + '</b><em>' + esc(f.classe) + '</em></div><span>' + esc(f.comentario) + '</span></li>'; }).join('') + '</ol>' +
       '<p class="dg-legenda"><em class="valor">agrega valor</em> o que quem é atendido quer · <em class="nec">necessária</em> exigida por lei ou controle real · <em class="desp">desperdício</em> pode sair ou ser simplificada</p>' +
       (R.desperdicios && R.desperdicios.length ? '<h4>Desperdícios encontrados</h4><ul class="dg-lista">' + R.desperdicios.map(function (x) {
-        return '<li><b>' + esc(x.tipo) + ':</b> ' + esc(x.onde) + ' <span>' + esc(x.efeito) + '</span></li>'; }).join('') + '</ul>' : '') +
+        return '<li><b>' + esc(maiuscula(x.tipo)) + ':</b> ' + esc(ponto(x.onde)) + ' <span>' + esc(ponto(x.efeito)) + '</span></li>'; }).join('') + '</ul>' : '') +
       (R.causas && R.causas.length ? '<h4>Causas de fundo</h4><ul class="dg-lista">' + R.causas.map(function (x) {
         return '<li><b>' + esc(x.problema) + '</b> <span>Causa: ' + esc(x.causa_raiz) + '</span></li>'; }).join('') + '</ul>' : '') +
       '<h4>Plano de mudança</h4>' + ['rápida', 'média', 'estrutural'].filter(function (h) { return porHor[h]; }).map(function (h) {
@@ -132,7 +205,7 @@
       (R.base_legal && R.base_legal.length ? '<h4>Base legal para mudar</h4><ul class="dg-lista">' + R.base_legal.map(function (b) {
         return '<li><a href="' + esc(b.link) + '" target="_blank" rel="noopener">' + esc(b.norma) + ', ' + esc(b.dispositivo) + ' ↗</a> <span>' + esc(b.como_ajuda) + '</span></li>'; }).join('') + '</ul>' : '') +
       '<h4>Como medir o resultado</h4><ul class="dg-lista">' + (R.indicadores || []).map(function (x) {
-        return '<li><b>' + esc(x.nome) + '</b> <span>' + esc(x.como_medir) + ' Meta: ' + esc(x.meta) + '</span></li>'; }).join('') + '</ul>' +
+        return '<li><b>' + esc(x.nome) + '</b> <span>' + esc(ponto(x.como_medir)) + ' Meta: ' + esc(ponto(x.meta)) + '</span> <em class="dg-selo">' + SELO + '</em></li>'; }).join('') + '</ul>' +
       '<h4>Cuidados</h4><ul class="dg-lista">' + (R.cuidados || []).map(function (x) { return '<li><span>' + esc(x) + '</span></li>'; }).join('') + '</ul>' +
       '<div class="dg-passo"><b>Primeiro passo, ainda esta semana</b><p>' + esc(R.primeiro_passo) + '</p></div>' +
       (R.sugestoes_site && R.sugestoes_site.length ? '<p class="dg-site">No site, ajudam nisso: <b>' + R.sugestoes_site.map(esc).join('</b>, <b>') + '</b>.</p>' : '') +
@@ -180,31 +253,49 @@
     gravar(); proximaPergunta();
   }
 
+  // rascunho guardado enquanto digita: recarregar a página não apaga nada
+  raiz.addEventListener('input', function (e) { if (/^dg-/.test(e.target.id) && e.target.id !== 'dg-resposta') { colher(); gravar(); } });
+
   raiz.addEventListener('click', function (e) {
     var b = e.target.closest('button');
     if (!b) return;
     if (b.id === 'dg-comecar') {
-      CAMPOS.forEach(function (c) { var el = $('dg-' + c); if (el) est.processo[c] = el.value.trim(); });
-      gravar();
-      if (!est.processo.nome || !est.processo.etapas) return telaForm('Conte pelo menos qual é o processo e como ele é hoje, passo a passo.');
+      colher(); gravar(); levarContexto();
+      if (!est.processo.nome) { parte = 1; return telaForm('Diga qual é o processo.'); }
+      if (!est.processo.etapas) { parte = 2; return telaForm('Conte como ele é hoje, passo a passo.'); }
       if (!consentido()) { var cb = $('consent-banner'); if (cb) cb.classList.remove('hidden'); return telaForm('Para usar a IA, aceite o aviso de privacidade no rodapé da tela.'); }
       est.fase = 'perguntas'; est.respostas = []; est.relatorio = null; gravar(); proximaPergunta();
     }
+    else if (b.id === 'dg-avancar') {
+      colher(); gravar(); levarContexto();
+      if (parte === 1 && !est.processo.nome) return telaForm('Diga qual é o processo.');
+      if (parte === 2 && !est.processo.etapas) return telaForm('Conte como ele é hoje, passo a passo.');
+      parte++; telaForm(); raiz.scrollIntoView({behavior: 'smooth', block: 'start'});
+    }
+    else if (b.id === 'dg-parte-voltar') { colher(); gravar(); parte--; telaForm(); }
+    else if (b.id === 'dg-exemplo') {
+      colher();
+      if (['nome', 'etapas', 'entrada', 'saida', 'participantes', 'tempo', 'volume', 'incomodo'].some(function (c) { return est.processo[c]; }) &&
+        !confirm('O exemplo vai ficar no lugar do que você já escreveu. Continuar?')) return;
+      est.processo = Object.assign({}, EXEMPLO); gravar(); telaForm();
+    }
+    else if (b.id === 'dg-limpar-exemplo') { est = {fase: 'form', processo: {}, respostas: [], atual: null, relatorio: null}; parte = 1; gravar(); telaForm(); }
     else if (b.dataset.dgEx) { var t = $('dg-resposta'); t.value = t.value ? t.value + ' ' + b.dataset.dgEx : b.dataset.dgEx; t.focus(); }
     else if (b.id === 'dg-responder') { var v = $('dg-resposta').value.trim(); if (!v) return telaPergunta('Escreva uma resposta ou toque em "Não sei".'); responder(v); }
     else if (b.id === 'dg-naosei') responder('');
     else if (b.id === 'dg-gerar') gerar();
     else if (b.id === 'dg-tentar') proximaPergunta();
-    else if (b.id === 'dg-voltar-form') { est.fase = 'form'; gravar(); telaForm(); }
+    else if (b.id === 'dg-voltar-form') { est.fase = 'form'; parte = 1; gravar(); telaForm(); }
     else if (b.id === 'dg-refazer') { est.fase = 'perguntas'; gravar(); if (est.atual) telaPergunta(); else proximaPergunta(); }
     else if (b.id === 'dg-recomecar') {
       if (!confirm('Começar um diagnóstico novo? O atual será apagado deste aparelho.')) return;
-      est = {fase: 'form', processo: {}, respostas: [], atual: null, relatorio: null}; gravar(); telaForm();
+      est = {fase: 'form', processo: {}, respostas: [], atual: null, relatorio: null}; parte = 1; gravar(); telaForm();
     }
     else if (b.id === 'dg-pdf') baixarPdf(b);
     else if (b.id === 'dg-conversar') {
       var R = est.relatorio;
-      var txt = 'Fiz o diagnóstico do processo "' + est.processo.nome + '". Resumo: ' + R.resumo + ' Quero ajuda para colocar em prática o primeiro passo: ' + R.primeiro_passo;
+      usarNoChat = true; levarContexto(); mostrarFicha();
+      var txt = 'Fiz o diagnóstico do processo ' + est.processo.nome + '. Quero ajuda para colocar em prática o primeiro passo: ' + ponto(R.primeiro_passo);
       if (typeof window.preencher === 'function') window.preencher(txt); else location.hash = '#ferramenta';
     }
   });
@@ -222,8 +313,14 @@
   }
   // As fontes-padrão do PDF só têm o alfabeto latino: tira emojis e símbolos fora dele.
   function pdfTexto(t) {
-    return String(t == null ? '' : t).replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-')
-      .replace(/…/g, '...').replace(/[^\x20-\x7E\xA0-\xFF\n]/g, '').replace(/[ \t]+/g, ' ').trim();
+    // Antes de tirar, troca o que tem equivalente: acento separado da letra (comum em texto colado do Mac),
+    // hífen e espaço especiais, setas e sinais. Sem isso a palavra saía sem acento ou grudada na outra.
+    return String(t == null ? '' : t).normalize('NFC')
+      .replace(/[\u00A0\u2000-\u200A\u202F]/g, ' ').replace(/[\u2010\u2011\u2212]/g, '-')
+      .replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s*[–—]\s*/g, ' - ').replace(/…/g, '...')
+      .replace(/\s*[→⇒➜➔]\s*/g, ' > ').replace(/\s*≥\s*/g, ' no mínimo ').replace(/\s*≤\s*/g, ' no máximo ').replace(/\s*≈\s*/g, ' cerca de ')
+      .replace(/^[ \t]*[•▪●]\s*/gm, '- ').replace(/\s*[•▪●]\s*/g, ', ')
+      .replace(/[^\x20-\x7E\xA0-\xFF\n]/g, '').replace(/[ \t]+/g, ' ').replace(/ +([,.;:!?])/g, '$1').trim();
   }
 
   async function baixarPdf(botao) {
@@ -255,7 +352,9 @@
       doc.setFillColor(COR.ouro[0], COR.ouro[1], COR.ouro[2]); doc.rect(0, 12, W, 0.8, 'F');
       fonte('bold', 9); doc.setTextColor(255, 255, 255); doc.text('Desburocratiza', M, 7.8);
       var w = doc.getTextWidth('Desburocratiza'); cor(COR.ouro); doc.text('IA', M + w, 7.8);
-      fonte('normal', 8); doc.setTextColor(217, 214, 228); doc.text(pdfTexto(R.titulo), W - M, 7.8, {align: 'right', maxWidth: 120});
+      fonte('normal', 8); doc.setTextColor(217, 214, 228); 
+      var tc = pdfTexto((ehExemplo() ? 'EXEMPLO FICTÍCIO: ' : '') + R.titulo), curto = doc.splitTextToSize(tc, 115);
+      doc.text(curto.length > 1 ? curto[0].replace(/[ ,.;:-]+$/, '') + '...' : tc, W - M, 7.8, {align: 'right'});
       y = 22;
     }
     // texto justificado: distribui a sobra da linha entre as palavras (a última linha fica à esquerda)
@@ -282,7 +381,7 @@
       y += opc.depois == null ? 2 : opc.depois;
     }
     function titulo(t) {
-      cabe(16); y += 3;
+      cabe(32); y += 3; // o título nunca fica sozinho no pé da página
       fonte('bold', 9); cor(COR.ouroEsc); doc.text(pdfTexto(t).toUpperCase(), M, y + 3, {charSpace: 0.4});
       doc.setDrawColor(COR.ouro[0], COR.ouro[1], COR.ouro[2]); doc.setLineWidth(0.3); doc.line(M, y + 5, M + L, y + 5);
       y += 9;
@@ -314,13 +413,16 @@
     var w0 = doc.getTextWidth('Desburocratiza'); cor(COR.ouro); doc.text('IA', M + w0, 18);
     fonte('normal', 9); doc.setTextColor(217, 214, 228); doc.text('DIAGNÓSTICO DE PROCESSO', M, 25, {charSpace: 0.6});
     fonte('bold', 15); doc.setTextColor(255, 255, 255);
-    var lt0 = doc.splitTextToSize(pdfTexto(R.titulo), L - 34); doc.text(lt0.slice(0, 2), M, 34);
+    var lt0 = doc.splitTextToSize(pdfTexto(R.titulo), L - 34);
+    if (lt0.length > 2) { fonte('bold', 11); lt0 = doc.splitTextToSize(pdfTexto(R.titulo), L - 34); } // título comprido não é cortado
+    doc.text(lt0.slice(0, 3), M, lt0.length > 2 ? 32 : 34);
     // nota geral no canto
     doc.setFillColor(COR.marinho[0], COR.marinho[1], COR.marinho[2]); doc.roundedRect(W - M - 28, 10, 28, 28, 3, 3, 'F');
     fonte('bold', 22); cor(COR.ouro); doc.text(String(R.nota_geral), W - M - 14, 24, {align: 'center'});
     fonte('normal', 7.5); doc.setTextColor(217, 214, 228); doc.text('de 5', W - M - 14, 29, {align: 'center'});
     doc.text(['', 'muito burocrático', 'burocrático', 'razoável', 'bom', 'enxuto'][R.nota_geral], W - M - 14, 34, {align: 'center'});
     y = 56;
+    if (ehExemplo()) paragrafo('EXEMPLO FICTÍCIO. Os dados abaixo são inventados e servem só para mostrar como o diagnóstico funciona.', {tam: 9.5, estilo: 'bold', cor: COR.desp, justo: false, depois: 2});
     var info = [est.processo.orgao, est.processo.estado, 'Gerado em ' + data].filter(Boolean).join('  ·  ');
     paragrafo(info, {tam: 9, cor: COR.cinza, justo: false, depois: 4});
 
@@ -345,11 +447,11 @@
 
     if (R.desperdicios && R.desperdicios.length) {
       titulo('Desperdícios encontrados');
-      R.desperdicios.forEach(function (x) { item(x.tipo + ': ' + x.onde, x.efeito, {marca: COR.desp}); });
+      R.desperdicios.forEach(function (x) { item(maiuscula(x.tipo) + ': ' + x.onde, maiuscula(ponto(x.efeito)), {marca: COR.desp}); });
     }
     if (R.causas && R.causas.length) {
       titulo('Causas de fundo');
-      R.causas.forEach(function (x) { item(x.problema, 'Causa: ' + x.causa_raiz, {marca: COR.ouroEsc}); });
+      R.causas.forEach(function (x) { item(x.problema, 'Causa: ' + ponto(x.causa_raiz), {marca: COR.ouroEsc}); });
     }
 
     titulo('Plano de mudança');
@@ -357,7 +459,7 @@
     ['rápida', 'média', 'estrutural'].forEach(function (h) {
       var lista = (R.recomendacoes || []).filter(function (r) { return r.horizonte === h; });
       if (!lista.length) return;
-      cabe(14); fonte('bold', 9.5); cor(COR.marinho);
+      cabe(26); fonte('bold', 9.5); cor(COR.marinho);
       doc.setFillColor(COR.claro[0], COR.claro[1], COR.claro[2]); doc.rect(M, y, L, 6.5, 'F');
       doc.text(pdfTexto(NOMES_HOR[h]), M + 2.5, y + 4.4); y += 9.5;
       lista.forEach(function (r) {
@@ -368,11 +470,11 @@
 
     if (R.base_legal && R.base_legal.length) {
       titulo('Base legal para mudar');
-      R.base_legal.forEach(function (b) { item(b.norma + ', ' + b.dispositivo, b.como_ajuda + ' Texto oficial: ' + b.link, {marca: COR.ouroEsc}); });
+      R.base_legal.forEach(function (b) { item(b.norma + ', ' + b.dispositivo, ponto(b.como_ajuda) + ' Texto oficial: ' + b.link, {marca: COR.ouroEsc}); });
     }
 
     titulo('Como medir o resultado');
-    (R.indicadores || []).forEach(function (x) { item(x.nome, x.como_medir + ' Meta: ' + x.meta, {marca: COR.marinho}); });
+    (R.indicadores || []).forEach(function (x) { item(x.nome, ponto(x.como_medir) + ' Meta: ' + ponto(x.meta), {marca: COR.marinho, meta: maiuscula(SELO), corMeta: COR.desp}); });
 
     titulo('Cuidados');
     (R.cuidados || []).forEach(function (x) { item(x, '', {marca: COR.desp}); });
@@ -393,9 +495,7 @@
     // anexo: o que foi informado
     novaPagina();
     titulo('Anexo: o que foi informado');
-    [['Processo', 'nome'], ['Órgão e setor', 'orgao'], ['Estado', 'estado'], ['Quem pede ou começa', 'entrada'], ['O que entrega no final', 'saida'],
-      ['Quem participa', 'participantes'], ['Como é hoje', 'etapas'], ['Tempo total', 'tempo'], ['Volume', 'volume'], ['O que mais incomoda', 'incomodo']]
-      .forEach(function (c) { if (est.processo[c[1]]) item(c[0], est.processo[c[1]]); });
+    ROTULOS.forEach(function (c) { if (est.processo[c[1]]) item(c[0], est.processo[c[1]]); });
     est.respostas.forEach(function (r, i) { item('Pergunta ' + (i + 1) + ': ' + r.pergunta, r.resposta || 'Não soube responder.'); });
 
     // rodapé com página
@@ -410,5 +510,6 @@
     return doc;
   }
 
+  levarContexto(); mostrarFicha();
   render();
 })();

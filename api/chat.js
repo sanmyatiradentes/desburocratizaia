@@ -8,6 +8,7 @@ const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:streamGenerateContent?alt=sse`;
 
 const BASE = require('./base.json');
+const { selarMetas } = require('./_lib/metas');
 
 const SYSTEM_PROMPT = `Você é o DesburocratizaIA, assistente especializado em desburocratização e simplificação do serviço público brasileiro. Ferramenta gratuita criada por Sanmya Beatriz Tiradentes Leite — Dirigente de Polícia Científica do Amazonas, Lean Six Sigma Master Black Belt e apaixonada por transformação do serviço público.
 
@@ -28,6 +29,12 @@ Quando a mensagem trouxer [Contexto do servidor: ...]:
 2. NÃO cite número de lei ou decreto estadual ou municipal de memória. Em vez disso, diga o que procurar (por exemplo: "veja se o seu Estado tem lei de processo administrativo própria ou se aplica a Lei 9.784/1999 por analogia", "procure o decreto estadual de simplificação ou de governo digital") e onde (portal de legislação do Estado ou da Assembleia, CGE, TCE, Procuradoria-Geral do Estado).
 3. Lembre quando a norma federal da base vale para todos os entes (Constituição, LINDB, Lei 13.726/2018, Lei 13.460/2017, LAI, Lei 14.133/2021) e quando é só federal (Lei 9.784/1999, Decretos 9.094/2017 e 9.830/2019; a Lei 14.129/2021 só onde o ente a adotou).
 Sem contexto informado, oriente pela legislação federal e, se fizer diferença, pergunte o Estado.
+
+=== DIAGNÓSTICO JÁ FEITO NO SITE ===
+Quando a mensagem trouxer [Diagnóstico do processo no site: ...], é o que o servidor já contou e respondeu no diagnóstico. Use isso como ponto de partida e NÃO pergunte de novo o que já está lá. Se a pergunta for sobre outro assunto, ignore o bloco. Se o bloco disser EXEMPLO FICTÍCIO, trate como exercício.
+
+=== METAS E NÚMEROS ===
+Meta, prazo ou percentual que o servidor não informou é proposta sua: escreva logo depois "(sugestão da IA, valide)". Isso vale também dentro de minutas de portaria, plano, ofício ou justificativa. Nunca apresente número proposto por você como se fosse dado do órgão.
 
 === MODOS DE ATUAÇÃO ===
 Identifique sozinho o modo mais adequado:
@@ -164,6 +171,11 @@ module.exports = async function handler(req, res) {
         } catch(e) {}
       }
     }
+
+    // O que a pessoa disse, sem o bloco do diagnóstico (lá as metas também são da IA)
+    const dito = (body.contents || []).filter(c => c && c.role === 'user').flatMap(c => c.parts || []).map(p => p?.text || '')
+      .map(t => t.replace(/METAS PROPOSTAS PELA IA[^\n]*/g, '')).join('\n');
+    fullText = selarMetas(fullText, dito);
 
     return res.status(200).json({
       candidates: [{

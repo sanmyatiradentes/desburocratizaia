@@ -110,7 +110,7 @@ Campos:
 - causas: 2 a 4 problemas com a causa raiz (pense nos 5 porquês; trate a causa, não o sintoma).
 - recomendacoes: 5 a 8 ações, das mais rápidas às estruturais. horizonte: "rápida" (até 30 dias), "média" (até 6 meses) ou "estrutural". "como": 1 a 2 frases práticas. "lei": a referência [Ln] da base que ampara a ação, se houver (só o código, ex.: "L3"), ou vazio.
 - base_legal: de 2 a 6 itens SÓ da BASE LEGAL CONFERIDA abaixo, com ref = código [Ln] e "como_ajuda" = como aquele dispositivo ampara a mudança neste processo, respeitando o LIMITE. Não cite nada fora da base.
-- indicadores: 3 ou 4, com como medir e meta realista.
+- indicadores: 3 ou 4, com como medir e meta realista (é uma proposta sua para o gestor validar; não escreva como se o órgão já a tivesse adotado).
 - cuidados: 2 a 4 cuidados (exigências que precisam ficar por lei ou controle real, quem precisa aprovar, comunicar a equipe e o cidadão, não criar controle novo que vire burocracia).
 - primeiro_passo: uma ação concreta para fazer nesta semana.
 - sugestoes_site: até 3 nomes EXATOS de ferramentas ou trilhas do site, da lista abaixo, que ajudam neste caso.
@@ -139,12 +139,14 @@ async function gemini(prompt, esquema, maxTokens, chave) {
 }
 
 // O modelo às vezes escreve "&aacute;" no lugar de "á": desfaz, em todos os textos da resposta.
+const SIMBOLO = { shy: '', ordm: 'º', ordf: 'ª', ndash: '–', mdash: '—', hellip: '…', sect: '§', deg: '°', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', lt: '<', gt: '>', apos: "'", quot: '"', nbsp: ' ' };
 const MARCA = { acute: '\u0301', grave: '\u0300', circ: '\u0302', tilde: '\u0303', uml: '\u0308', cedil: '\u0327' };
 function semEntidades(v) {
   if (typeof v === 'string') return v
     .replace(/&([a-zA-Z])(acute|grave|circ|tilde|uml|cedil);/g, (_, l, m) => (l + MARCA[m]).normalize('NFC'))
     .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
-    .replace(/&quot;/g, '"').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&');
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16)))
+    .replace(/&([a-z]+);/g, (tudo, n) => (n in SIMBOLO ? SIMBOLO[n] : tudo)).replace(/&amp;/g, '&').normalize('NFC');
   if (Array.isArray(v)) return v.map(semEntidades);
   if (v && typeof v === 'object') { const o = {}; for (const k in v) o[k] = semEntidades(v[k]); return o; }
   return v;

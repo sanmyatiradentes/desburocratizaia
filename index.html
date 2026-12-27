@@ -84,7 +84,7 @@
 }
 </script>
 <link rel="stylesheet" href="/css/hoje.css?v=7">
-<link rel="stylesheet" href="/css/diagnostico.css?v=1">
+<link rel="stylesheet" href="/css/diagnostico.css?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&family=Montserrat:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -643,6 +643,10 @@ footer a:hover{text-decoration:underline}
   .consent-btns{width:100%}
   .btn-aceitar{flex:1}
 }
+/* com o botão de instalar à vista, não cabem os três: sem isto o menu saía da tela */
+@media (max-width:480px){
+  .nav-instalar:not([hidden]) ~ .nav-cta-mobile{display:none}
+}
 @media (max-width:360px){
   .nav-cta-mobile{display:none}
   .hero-stats{grid-template-columns:1fr;text-align:center}
@@ -1033,6 +1037,7 @@ footer a:hover{text-decoration:underline}
           <span id="status-txt">Aceite os termos de privacidade para ativar o assistente.</span>
         </div>
         <div class="messages" id="messages" aria-live="polite"></div>
+        <div class="ctx-diag" id="ctx-diag" hidden></div>
 
         <!-- Barra do celular -->
         <div class="chat-mobile-bar" role="toolbar" aria-label="Opções do assistente">
@@ -1122,7 +1127,7 @@ footer a:hover{text-decoration:underline}
         <li class="lgpd-item"><h4>Quem é a controladora</h4><p>Sanmya Beatriz Tiradentes Leite, pessoa física (CPF informado mediante solicitação). Iniciativa pessoal — não é serviço de nenhum órgão público.</p></li>
         <li class="lgpd-item"><h4>O que é tratado e o que não é guardado</h4><p>Apenas o que você envia (texto, documento, imagem ou áudio), repassado pelo servidor da ferramenta ao Google Gemini para gerar a resposta. <strong>Não armazenamos conversas, perguntas, documentos nem dados de identificação</strong> — cada sessão é temporária. A hospedagem (Vercel) pode registrar IP, data e hora de acesso, conforme a <a href="https://vercel.com/legal/privacy-policy" target="_blank" rel="noopener">política dela</a>.</p></li>
         <li class="lgpd-item"><h4>Google Gemini como processador</h4><p>As respostas são geradas pela API do Google Gemini Flash-Lite, que, pelos seus termos, não usa dados enviados via API para treinar modelos. Veja a <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Política de Privacidade do Google</a> e os <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener">Termos da API Gemini</a>.</p></li>
-        <li class="lgpd-item"><h4>Diagnóstico do processo</h4><p>O que você conta no diagnóstico vai ao Google Gemini só para gerar as perguntas e o relatório; <strong>nada fica no servidor</strong>. O rascunho e o relatório ficam guardados apenas no seu aparelho, para você não perder o que escreveu, e o PDF é montado no próprio aparelho. "Fazer outro diagnóstico" apaga o anterior.</p></li>
+        <li class="lgpd-item"><h4>Diagnóstico do processo</h4><p>O que você conta no diagnóstico vai ao Google Gemini só para gerar as perguntas e o relatório; <strong>nada fica no servidor</strong>. Se depois você usar o assistente, essas respostas vão junto na conversa, para você não repetir tudo; dá para desligar ali mesmo. O rascunho e o relatório ficam guardados apenas no seu aparelho, para você não perder o que escreveu, e o PDF é montado no próprio aparelho. "Fazer outro diagnóstico" apaga o anterior.</p></li>
         <li class="lgpd-item"><h4>Lembretes no celular (opcional)</h4><p>Se você ligar os lembretes, guardamos só o endereço de entrega de notificações do seu aparelho, os horários escolhidos, o fuso horário e a trilha com o passo em que você está, <strong>sem nome, e-mail ou telefone</strong>, num banco de dados (Turso) no Brasil. Desligar os lembretes apaga tudo. O áudio dos cartões é gravado uma vez com voz sintética do Google e não usa nada seu.</p></li>
         <li class="lgpd-item"><h4>Seus direitos (LGPD, Art. 18)</h4><p>Como nada fica retido, não há dados pessoais a acessar, corrigir ou excluir. Dúvidas sobre privacidade: <a href="mailto:sanmyatiradentes@gmail.com">sanmyatiradentes@gmail.com</a> — e-mail usado só para isso, nunca para marketing.</p></li>
         <li class="lgpd-item"><h4>Não envie dados sensíveis</h4><p>Evite CPF, nomes de investigados, dados de vítimas ou informações sigilosas. Formule a situação de forma genérica ou hipotética — a orientação é a mesma.</p></li>
@@ -1520,6 +1525,8 @@ async function enviar(){
   if(estado) ctxServidor += `Estado: ${estado}. `;
   if(orgao) ctxServidor += `Órgão: ${orgao}. `;
   if(ctxServidor) parts.push({text:`[Contexto do servidor: ${ctxServidor}]`});
+  const diag = window.dbiaDiagnostico ? window.dbiaDiagnostico() : ''; // o que já foi contado no diagnóstico
+  if(diag) parts.push({text:diag});
   if(txt) parts.push({text:txt});
   for(const a of anexos){
     if(a.tipo === 'imagem') parts.push({inline_data:{mime_type:a.mimeType, data:a.b64}});
@@ -1666,6 +1673,6 @@ if(consentiu) verificarGemini();
 <script src="/js/hoje.js?v=7" defer></script>
 <script src="/js/notificacoes.js?v=7" defer></script>
 <script src="/js/app.js?v=7"></script>
-<script src="/js/diagnostico.js?v=1" defer></script>
+<script src="/js/diagnostico.js?v=2" defer></script>
 </body>
 </html>
