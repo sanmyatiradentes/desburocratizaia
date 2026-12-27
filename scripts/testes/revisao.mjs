@@ -26,3 +26,37 @@ assert.equal(ok.resumo, 'O tempo total é de 25 dias.'); assert.ok(ok.revisado &
 const fora = await revisar(novo(), '', async () => { throw new Error('fora do ar'); });
 assert.ok(fora.revisado === false && fora.resumo === 'O tempo total é de 25 dias.');
 console.log('revisao: ok');
+
+// ---------- reteste de 27/12/2026: diagnóstico que chega sem acento e termos em inglês ----------
+const { acentuar } = createRequire(import.meta.url)('../../api/_lib/revisao.js');
+c('O orgao nao tem gestao da fila de execucao', 'O órgão não tem gestão da fila de execução');
+c('Reducao das copias e analise previa na pratica', 'Redução das cópias e análise prévia na prática');
+c('A equipe analise o que se pratica hoje', 'A equipe analise o que se pratica hoje');          // existem sem acento: ficam
+c('Ao chefe cabe a decisao; o caos some. NAO imprimir.', 'Ao chefe cabe a decisão; o caos some. NÃO imprimir.');
+c('Veja www.orgao.gov.br e o e-mail apoio@orgao.gov.br', 'Veja www.orgao.gov.br e o e-mail apoio@orgao.gov.br');
+c('Criar um checklist e fazer o download do modelo', 'Criar um roteiro de conferência e baixar o modelo');
+c('Fazer o download do modelo', 'Baixar o modelo');
+c('Os 8 desperdícios (DOWNTIME) no mapa do fluxo de valor (VSM)', 'Os 8 desperdícios no mapa do fluxo de valor');
+c('Usar o VSM; reduzir o downtime do sistema', 'Usar o mapa do fluxo de valor; reduzir o tempo parado do sistema');
+{ // nada muda no conteúdo já acentuado do próprio site
+  const fs = await import('node:fs'); let n = 0, ex = [];
+  const ver = v => { if (typeof v === 'string') { if (/^https?:|^[a-z0-9_-]+$/.test(v)) return; const r = acentuar(v); n++; if (r.n) ex.push(v.slice(0, 200) + ' => ' + r.s.slice(0, 200)); } else if (v && typeof v === 'object') Object.values(v).forEach(ver); };
+  ver(JSON.parse(fs.readFileSync(new URL('../../api/base.json', import.meta.url), 'utf8')));
+  for (const f of fs.readdirSync(new URL('../../conteudo/fonte/', import.meta.url))) if (f.endsWith('.json')) ver(JSON.parse(fs.readFileSync(new URL('../../conteudo/fonte/' + f, import.meta.url), 'utf8')));
+  assert.deepEqual(ex, []); assert.ok(n > 500);
+}
+const cru = () => ({ titulo: 'Diagnostico', resumo: 'O processo e lento e nao tem gestao. A solicitacao esta parada no orgao.', primeiro_passo: 'Reunir a equipe tecnica', cuidados: ['Nao criar exigencia nova'],
+  recomendacoes: [{ acao: 'Eliminar a impressao', como: 'Tramitacao digital', lei: '' }], base_legal: [], dimensoes: [], fluxo: [], causas: [], desperdicios: [], indicadores: [] });
+const pedidos = [];
+const relida = await revisar(cru(), '', async p => {   // a IA devolve todos os textos da sua parte
+  pedidos.push(p); const [, a, b] = /textos de \[(\d+)\] a \[(\d+)\]/.exec(p).map(Number);
+  return { correcoes: [...p.matchAll(/^\[(\d+)\] (.+)$/gm)].filter(m => m[1] >= a && m[1] <= b).map(m => ({ n: +m[1], texto: m[2].replace('processo e lento', 'processo é lento') })), contradicoes: [] };
+});
+assert.equal(pedidos.length, 2); assert.ok(relida.revisado);
+assert.equal(relida.resumo, 'O processo é lento e não tem gestão. A solicitação está parada no órgão.');
+const preguicosa = await revisar(cru(), '', async () => ({ correcoes: [], contradicoes: [] }));  // diz que está tudo certo
+assert.ok(preguicosa.revisado === false && /não tem gestão/.test(preguicosa.resumo));
+let vez = 0;
+const naSegunda = await revisar(novo(), '', async () => { if (!vez++) throw new Error('cortou'); return { correcoes: [], contradicoes: [] }; });
+assert.ok(naSegunda.revisado && vez === 2);
+console.log('acentos: ok');

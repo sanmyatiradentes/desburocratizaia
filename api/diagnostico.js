@@ -9,18 +9,20 @@
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const URL_GEMINI = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
 const BASE = require('./base.json');
-const { revisar } = require('./_lib/revisao');
+const { revisar, consertar } = require('./_lib/revisao');
 
 const MAX_PERGUNTAS = 8, MIN_PERGUNTAS = 4;
 
 const PAPEL = `Você é o DesburocratizaIA, especialista em simplificação do serviço público brasileiro (Lean, Kaizen, gestão de processos, design de serviços), criado por Sanmya Beatriz Tiradentes Leite, Lean Six Sigma Master Black Belt. Você conduz um DIAGNÓSTICO DE PROCESSO para um servidor público: primeiro entende o processo fazendo perguntas, depois entrega um diagnóstico que orienta as mudanças.
-Regras: português do Brasil com acentos normais (á, ç, ã, ê…), NUNCA entidades HTML como &aacute; ou &ccedil;, linguagem simples, de colega para colega. Sem termos em inglês ("tempo total", não "lead time") e com porcentagem em algarismo (20%). Nunca invente número de lei, decreto, artigo, acórdão ou dado. Não cite número de norma estadual ou municipal. Quando a lei diz "pode", não escreva "deve". Nunca prometa que alguém "não será punido". Quem decide é o gestor; em mudanças de alto impacto, sugira ouvir a assessoria jurídica.`;
+Regras: português do Brasil com acentos normais (á, ç, ã, ê…), NUNCA entidades HTML como &aacute; ou &ccedil;, linguagem simples, de colega para colega. Todo texto SEMPRE com acentos, mesmo que o servidor tenha escrito sem. Sem termos em inglês ("tempo total", não "lead time"; "roteiro de conferência", não "checklist"; "baixar", não "download"; nunca "downtime" nem "VSM") e com porcentagem em algarismo (20%). Nunca invente número de lei, decreto, artigo, acórdão ou dado. Não cite número de norma estadual ou municipal. Quando a lei diz "pode", não escreva "deve". Nunca prometa que alguém "não será punido". Quem decide é o gestor; em mudanças de alto impacto, sugira ouvir a assessoria jurídica.`;
 
 function baseLegal() {
   return BASE.leis.map((l, i) => `[L${i}] ${l.norma}, ${l.dispositivo} — ${l.o_que_diz} LIMITE: ${l.limite}`).join('\n');
 }
+// a sigla em inglês fica só na página da ferramenta
+const semSigla = n => n.replace(/\s*\((?:DOWNTIME|VSM)\)/g, '');
 function ferramentasTrilhas() {
-  return 'FERRAMENTAS DO SITE: ' + BASE.ferramentas.map(f => f.nome).join('; ') +
+  return 'FERRAMENTAS DO SITE: ' + BASE.ferramentas.map(f => semSigla(f.nome)).join('; ') +
     '\nTRILHAS DE 21 DIAS: ' + BASE.trilhas.map(t => t.nome).join('; ');
 }
 
@@ -164,8 +166,8 @@ function ajustarRelatorio(rel) {
   rel.base_legal = (rel.base_legal || []).map(b => { const l = lei(b.ref); return l && { ...l, como_ajuda: b.como_ajuda }; })
     .filter(b => b && !vistos.has(b.norma + b.dispositivo) && vistos.add(b.norma + b.dispositivo));
   rel.recomendacoes = (rel.recomendacoes || []).map(r => { const l = lei(r.lei); return { ...r, lei: l ? `${l.norma}, ${l.dispositivo}` : '' }; });
-  const nomes = BASE.ferramentas.map(f => f.nome).concat(BASE.trilhas.map(t => t.nome));
-  rel.sugestoes_site = (rel.sugestoes_site || []).filter(s => nomes.includes(s)).slice(0, 3);
+  const nomes = BASE.ferramentas.map(f => semSigla(f.nome)).concat(BASE.trilhas.map(t => t.nome));
+  rel.sugestoes_site = (rel.sugestoes_site || []).map(n => semSigla(String(n))).filter(s => nomes.includes(s)).slice(0, 3);
   const nota = n => Math.max(1, Math.min(5, Math.round(Number(n) || 1)));
   rel.nota_geral = nota(rel.nota_geral);
   rel.dimensoes = (rel.dimensoes || []).map(d => ({ ...d, nota: nota(d.nota) }));
@@ -186,8 +188,8 @@ module.exports = async function handler(req, res) {
     if (corpo.acao === 'relatorio') {
       const rel = await gemini(promptRelatorio(texto), ESQ_RELATORIO, 8192, chave);
       // releitura antes de mostrar; o que sobra do limite de 60 s da função, com folga
-      const resta = Math.min(25000, 52000 - (Date.now() - inicio));
       const pronto = await revisar(ajustarRelatorio(rel), texto, (pr, esq) => {
+        const resta = Math.min(25000, 52000 - (Date.now() - inicio));
         if (resta < 4000) throw new Error('sem tempo');
         return gemini(pr, esq, 8192, chave, resta);
       });
@@ -197,8 +199,8 @@ module.exports = async function handler(req, res) {
     const q = await gemini(promptPergunta(texto, respostas.length), ESQ_PERGUNTA, 600, chave);
     const pronto = respostas.length >= MIN_PERGUNTAS && (q.pronto || !limpar(q.pergunta, 5));
     return res.status(200).json(pronto ? { pronto: true } : {
-      pronto: false, pergunta: limpar(q.pergunta, 400), por_que: limpar(q.por_que, 300),
-      exemplos: (q.exemplos || []).map(e => limpar(e, 120)).filter(Boolean).slice(0, 4),
+      pronto: false, pergunta: limpar(consertar(q.pergunta), 400), por_que: limpar(consertar(q.por_que), 300),
+      exemplos: (q.exemplos || []).map(e => limpar(consertar(e), 120)).filter(Boolean).slice(0, 4),
       numero: respostas.length + 1, maximo: MAX_PERGUNTAS,
     });
   } catch (e) {
