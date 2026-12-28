@@ -83,7 +83,7 @@ assert.deepEqual(comT.desperdicios.map(d => !!d.a_confirmar), [false, true, fals
 assert.deepEqual(semT.indicadores.map(i => !!i.a_definir), [true, true, false]); assert.deepEqual(comT.indicadores.map(i => !!i.a_definir), [true, false, false]);
 assert.doesNotMatch(JSON.stringify(semT.indicadores), /90/);
 const plano = ia(); plano.recomendacoes = [{ acao: 'Pesquisar a satisfação', como: 'Buscar aprovação superior a 90%.', horizonte: 'rápida' }];
-conferir(ajustarRelatorio(plano), P, []); assert.match(plano.recomendacoes[0].como, /suposição da IA, confirme/);
+conferir(ajustarRelatorio(plano), P, []); assert.equal(plano.recomendacoes[0].como, 'Buscar aprovação superior a [percentual a definir pelo gestor].');
 
 // diagnóstico antigo guardado: a página acerta ao abrir, sem chamar a IA; tela e PDF mostram igual
 const velho = { fase: 'relatorio', processo: P, respostas: [], relatorio: Object.assign(ia(), { conferir: [], texto_v: 2, titulo: 'Velho' }), data: 1 };

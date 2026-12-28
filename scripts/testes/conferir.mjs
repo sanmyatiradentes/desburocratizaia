@@ -46,7 +46,7 @@ assert.equal(rel.resumo, `O crachá leva 25 dias. O pedido fica parado 10 dias n
 assert.equal(rel.fluxo[0].comentario, `Ninguém atende (${MARCA}).`);
 assert.equal(rel.fluxo[1].comentario, 'Confere o pedido.');
 assert.equal(rel.desperdicios[0].onde, `No RH (${MARCA})`);
-assert.equal(rel.recomendacoes[0].como, 'Concluir em 5 dias.');          // proposta não é invenção
+assert.equal(rel.recomendacoes[0].como, 'Concluir em 5 dias (sugestão da IA, valide).');          // proposta não é invenção
 assert.equal(rel.primeiro_passo, `Abrir processo no SEI (${MARCA}).`);
 assert.equal(rel.indicadores[0].meta, '10 dias');                         // a meta tem selo próprio
 for (const t of [/^O prazo difere/, /tempo de hoje citado \(10 dias\)/, /fila ou espera/, /\(SEI\)/, /^Suposição da IA: A chefia/, /^Falta saber: Quem confere/, /^As metas são/])

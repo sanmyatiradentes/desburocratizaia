@@ -83,16 +83,11 @@ function contouElemento(dito, el) {
 }
 
 // ---------- números ----------
-const LEGAL = /\b(?:lei|decreto|lc|lindb|lai|lgpd|constituicao|cf|artigo|prazo legal|sumula|acordao)\b|\bart\.?\s*\d|planalto/;
 const DE_ALGUEM = /\b(?:leva\w*|demora\w*|gasta\w*|perde\w*|recebe\w*|fica\w*|passa\w*|hoje|atualmente|espera\w*|volta\w*|sao|ha)\b/;
 const PROPOE = /\b(?:meta|metas|objetivo|prazo|ate|em ate|reduz\w*|diminu\w*|ating\w*|alcanc\w*|acima|abaixo|superior|inferior|menos|minimo|maximo|implant\w*|cri\w*|defin\w*|test\w*|piloto|proponh\w*|sugir\w*|nos proximos|durante|dentro de)\b/;
-const TAREFA = /\b(?:reserv\w*|separ\w*|dediqu\w*|tire|gast\w*|reuna|reuniao|conversa\w*|hoje|passo)\b/;
-const CURTO = /(?:\d+|um|uma|dois|duas|tres|cinco|dez|quinze|vinte|trinta)\s*(?:minutos?|min|hora|horas)\b/;
-const NOSSO = /\b(?:trilhas?|21 dias|5 porques|cinco porques|5s|8 desperdicios)\b/;
 const ABREVIADO = /(?<![\w,.])(\d+(?:[.,]\d+)?)\s*(seg|min|h|s)\b/g, INTEIRO = { seg: 'segundos', s: 'segundos', min: 'minutos', h: 'horas' };
 function numeroNovo(f, dito) {
-  const x = s(f), corpo = x.replace(/^\W*(?:art\.?|artigo)\s*\d+\S*/, ''); // "Art. 3º" no começo é da minuta, não de uma lei
-  if (LEGAL.test(corpo) || NOSSO.test(x) || TAREFA.test(x) && CURTO.test(x) && !/\bmetas?\b/.test(x)) return false;
+  if (S.numeroDeFora(s(f))) return false;
   return naoContado(f.replace(ABREVIADO, (_, n, u) => `${n} ${INTEIRO[u]}`), dito).some(a => a.tipo === 'tempo' || a.tipo === 'numero');
 }
 const marcar = (f, m) => f.replace(/\s*([.!?:;]*)([*_"”]*)(\s*)$/, (_, p, a, e) => /[:]$/.test(p) ? `${a} (${m})${p}${e}` : `${a && !p ? a : ''} (${m})${p}${a && p ? a : ''}${e}`);

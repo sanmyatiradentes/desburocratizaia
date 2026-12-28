@@ -5,6 +5,7 @@
  *  - desperdício sem base no relato sai "a confirmar", e meta com número que ninguém informou fica a definir;
  *  - uma menção solta a documento ou a etapa não sustenta nota: veja PARTES_FLUXO e PARTES_EXIGENCIA;
  *  - aviso de "Confira antes de usar" só fica se o trecho de que ele fala ainda está no diagnóstico;
+ *  - número, prazo ou ganho que ninguém informou sai do plano, do primeiro passo e do resumo: "a definir pelo gestor";
  *  - causa que não está no que a pessoa contou vira "possível causa, a confirmar", com o que perguntar.
  * Passar duas vezes pelo mesmo diagnóstico dá o mesmo resultado. */
 (function (raiz, fabrica) {
@@ -190,6 +191,7 @@
   // número na meta só fica se a pessoa o contou ou se há um tempo de hoje para comparar
   function metaSemBase(x, contado, tempo) {
     var t = simples(x.meta), tem = contado.match(NUMERO) || [];
+    if (LEGAL.test(t) && !/%|por cento/.test(t)) return false; // prazo que é da lei
     var n = (t.match(NUMERO) || []).filter(function (k) { return tem.indexOf(k) < 0; });
     if (!n.length && !/\b(?:dez|vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cem) por cento\b/.test(t)) return false;
     return !(tempo && /\b(?:tempo|prazo|dias?|horas?|demora|espera)\b/.test(simples(x.nome) + ' ' + t));
@@ -240,6 +242,126 @@
     return rel;
   }
 
+  // ---------- número, prazo e ganho que a pessoa não informou ----------
+  // Os mesmos leitores servem ao diagnóstico, ao chat (api/_lib) e à página. Sem "(?<!": celular antigo não abre o arquivo inteiro se houver.
+  var MARCA = 'suposição da IA, confirme', SELO = 'sugestão da IA, valide', GESTOR = 'a definir pelo gestor';
+  var POR_EXTENSO = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12,
+    quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, noventa: 90 };
+  var N = '\\d+(?:[.,]\\d+)?|' + Object.keys(POR_EXTENSO).join('|');
+  function valor(n) { return POR_EXTENSO[n] || Number(n.replace(/\.(?=\d{3})/g, '').replace(',', '.')); }
+  var DEZENAS = new RegExp('\\b(vinte|trinta|quarenta|cinquenta|sessenta|noventa) e (um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove)\\b', 'g');
+  // mesmo tamanho do original ("vinte e cinco" vira "25" e espaços): a posição achada aqui serve para copiar o trecho com acento
+  function baixo(t) { return String(t == null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(DEZENAS, function (tudo, d, u) { return String(POR_EXTENSO[d] + POR_EXTENSO[u]).padEnd(tudo.length); }); }
+  var HORAS = { segundo: 1 / 3600, minuto: 1 / 60, hora: 1, dia: 24, semana: 168, mes: 720, ano: 8640 };
+  var PRAZO = '(^|[^\\w,.])(' + N + ')(?:\\s*(?:a|ou|e|ate|-|–)\\s*(' + N + '))?\\s*(segundo|minuto|hora|dia|semana|mes|ano)(?:s|es)?\\b';
+  var QUANTIA = '(^|[^\\w,.])(\\d+(?:[.,]\\d+)?)\\s*(%|pedidos?|processos?|solicitac(?:ao|oes)|requerimentos?|documentos?|certid(?:ao|oes)|servidores?|pessoas?|atendimentos?)';
+  function todos(re, t, f) { var r = new RegExp(re, 'g'), m; while ((m = r.exec(t))) f(m, m.index + m[1].length, m[0].length - m[1].length); }
+  // "um segundo servidor confere": aí "segundo" é ordem, não tempo. {h: horas, i: posição, n: tamanho}
+  function prazos(t) {
+    var l = [];
+    todos(PRAZO, t, function (m, i, n) {
+      if (m[4] === 'segundo' && /^(?:um|uma)$/.test(m[2])) return;
+      [m[2], m[3]].filter(Boolean).forEach(function (x) { l.push({ h: Math.round(valor(x) * HORAS[m[4]] * 3600) / 3600, i: i, n: n }); });
+    });
+    return l;
+  }
+  function quantias(t) { var l = []; todos(QUANTIA, t, function (m, i, n) { l.push({ v: valor(m[2]), de: m[3], i: i, n: n }); }); return l; }
+  // O que a pessoa contou. A pergunta da IA só vale como dito se a resposta não a nega; os números dela, só se a resposta confirma.
+  function oQueContou(processo, respostas) {
+    function vale(v) { var x = separar(v); return x.falta ? x.tem : String(v); } // "tempo de espera não foi informado" não é contar que há espera
+    function limpo(t) { return String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+    var p = processo || {}, texto = Object.keys(p).map(function (k) { return p[k]; }).filter(function (v) { return typeof v === 'string'; }).map(vale).join('\n'), comNumero = texto;
+    (respostas || []).forEach(function (r) {
+      var resp = vale(r && r.resposta || '').trim(), s = limpo(resp).toLowerCase(), q = (r && r.pergunta || '') + ' ';
+      if (!resp || /^nao sei\b/.test(s)) return;
+      texto += '\n' + (/^(nao|nenhum|nunca|nada)\b/.test(s) ? '' : q) + resp;
+      comNumero += '\n' + (/^(sim|isso|exato|correto|certo)\b/.test(s) ? q : '') + resp;
+    });
+    var n = baixo(comNumero), numeros = [];
+    todos('(^|[^\\w])(' + N + ')(?!\\w)', n, function (m) { numeros.push(valor(m[2])); });
+    return { t: limpo(texto).toLowerCase(), n: n, prazos: new Set(prazos(n).map(function (x) { return x.h; })), numeros: new Set(numeros) };
+  }
+  var LEGAL = /\b(?:lei|decreto|lc|lindb|lai|lgpd|constituicao|cf|artigo|prazo legal|sumula|acordao)\b|\bart\.?\s*\d|planalto/;
+  var TAREFA = /\b(?:reserv\w*|separ\w*|dediqu\w*|tire|gast\w*|reuna|reuniao|conversa\w*|hoje|passo)\b/;
+  var CURTO = /(?:\d+|um|uma|dois|duas|tres|cinco|dez|quinze|vinte|trinta)\s*(?:minutos?|min|hora|horas)\b/;
+  var NOSSO = /\b(?:trilhas?|21 dias|5 porques|cinco porques|5s|8 desperdicios)\b/;
+  // prazo da lei, conteúdo do site e tarefa curta ("reserve 30 minutos") não são número inventado sobre o processo
+  function numeroDeFora(s) {
+    var corpo = s.replace(/^\W*(?:art\.?|artigo)\s*\d+\S*/, ''); // "Art. 3º" no começo é da minuta, não de uma lei
+    return LEGAL.test(corpo) || NOSSO.test(s) || TAREFA.test(s) && CURTO.test(s) && !/\bmetas?\b/.test(s);
+  }
+  // trechos da frase com prazo, porcentagem, valor ou quantidade que a pessoa não informou
+  function numerosNovos(frase, dito) {
+    var s = baixo(frase), l = [], fora = LEGAL.test(s.replace(/^\W*(?:art\.?|artigo)\s*\d+\S*/, '')), v = {};
+    var curta = TAREFA.test(s) && !/\bmetas?\b/.test(s), nosso = NOSSO.test(s);
+    prazos(s).forEach(function (p) {
+      var antes = s.slice(0, p.i), t = s.slice(p.i, p.i + p.n);
+      if (fora || dito.prazos.has(p.h) || /\b(?:as|das|dia) $/.test(antes) && /\d\s*horas?$/.test(t)) return;   // "às 14 horas" é horário
+      if (curta && /(?:minutos?|horas?)$/.test(t) && !/\bem ate $/.test(antes) || nosso && /^21\b/.test(t)) return; // "reserve 30 minutos", "trilha de 21 dias"
+      if (/^uma?\b/.test(t) && !/\b(?:em|ate|dentro de|durante|por|prazo de|maximo de|menos de) $/.test(antes)) return; // "escolha um dia"
+      if (/^(?:24 horas por dia|7 dias (?:por|da) semana)/.test(s.slice(p.i))) return;
+      if (!v[p.i]) l.push(v[p.i] = { tipo: 'prazo', i: p.i, n: p.n + (/^ (?:uteis|corridos)\b/.exec(s.slice(p.i + p.n)) || [''])[0].length });
+    });
+    if (!fora) todos('(^|[^\\w,.])(\\d+)\\s*\\([a-z ]+\\)\\s*(?:minutos?|horas?|dias?|semanas?|meses|mes|anos?)\\b(?: uteis| corridos)?', s, function (m, i, n) { // "30 (trinta) dias"
+      if (!prazos(m[0].replace(/\s*\([a-z ]+\)/, '')).every(function (p) { return dito.prazos.has(p.h); })) l.push({ tipo: 'prazo', i: i, n: n });
+    });
+    todos('(^|[^\\w,.])((?:' + N + ') vezes) (?:mais|menos|menor|maior)\\b', s, function (m, i) { if (dito.n.indexOf(m[2]) < 0) l.push({ tipo: 'ganho', i: i, n: m[2].length }); });
+    var ditas = {}; quantias(dito.n.replace(/ por cento/g, '%')).forEach(function (q) { if (q.de === '%') ditas[q.v] = 1; });
+    todos('(^|[^\\w,.])(' + N + '|cem)(?:\\s*%|\\s+por cento)', s, function (m, i, n) {
+      var x = m[2] === 'cem' ? 100 : valor(m[2]);
+      if (!ditas[x] && !(x === 100 && /^\s*(?:digita|eletronic|on-?line|gratuit|virtua)/.test(s.slice(i + n)))) l.push({ tipo: 'percentual', i: i, n: n });
+    });
+    if (!/\bmetade\b/.test(dito.t)) todos('(^|[^\\w])(pela metade)\\b', s, function (m, i, n) { l.push({ tipo: 'percentual', i: i, n: n, em: 'em ' }); });
+    if (!fora) todos('(^|[^\\w])(r\\$\\s*\\d[\\d.,]*\\d|r\\$\\s*\\d)(?:\\s+(?:mil|milhao|milhoes))?', s, function (m, i, n) {
+      if (dito.n.replace(/\s/g, '').indexOf(m[2].replace(/\s/g, '')) < 0) l.push({ tipo: 'valor', i: i, n: n });
+    });
+    if (!fora) quantias(s).forEach(function (q) { if (q.de !== '%' && !dito.numeros.has(q.v)) l.push({ tipo: 'quantidade', i: q.i, n: q.n }); });
+    return l.sort(function (a, b) { return a.i - b.i; });
+  }
+  var FRASES = /[^.!?]+(?:[.!?](?!\s|$)[^.!?]*)*[.!?]*\s*/g, FRASE_MARCADA = /sugest[ãa]o da IA|suposi[çc][ãa]o da IA/i;
+  function juntar(l) { // "art. 5" e "n. 13" não terminam a frase
+    return l.reduce(function (r, f) { if (r.length && /\b(?:art|arts|n|inc|sr|sra|dr|dra)\.\s*$/i.test(r[r.length - 1])) r[r.length - 1] += f; else r.push(f); return r; }, []);
+  }
+  function porMarca(f, m) { return f.replace(/\s*([.!?]*)(\s*)$/, function (_, p, e) { return ' (' + m + ')' + p + e; }); }
+  // Proposta: o número sai e fica "a definir pelo gestor". Se há um tempo de hoje para comparar, o prazo proposto fica, com o selo de sugestão.
+  function propor(texto, dito, duracao, semSelo) {
+    return typeof texto !== 'string' ? texto : juntar(texto.normalize('NFC').match(FRASES) || [texto]).map(function (f) {
+      var s = baixo(f), selo = false, tirou = false;
+      numerosNovos(f, dito).reverse().forEach(function (x) {
+        if (x.tipo === 'quantidade' || duracao && (x.tipo === 'prazo' || x.tipo === 'percentual' && /\b(?:tempo|prazo|demora|espera)\b/.test(s))) { selo = true; return; }
+        f = f.slice(0, x.i) + (x.em || '') + '[' + x.tipo + ' ' + GESTOR + ']' + f.slice(x.i + x.n); tirou = true;
+      });
+      if (tirou && !/\b(?:SEI|SIGED|SAJ|SAPIENS|SIAFI|SIAPE|SIGEPE|1Doc|e-Protocolo)\b/.test(f)) f = f.replace(' (' + MARCA + ')', ''); // a marca era do número que saiu
+      return selo && !semSelo && !FRASE_MARCADA.test(f) ? porMarca(f, SELO) : f;
+    }).join('');
+  }
+  // Situação de hoje: o número fica, marcado como suposição da IA
+  function descrever(texto, dito) {
+    return typeof texto !== 'string' ? texto : juntar(texto.normalize('NFC').match(FRASES) || [texto]).map(function (f) {
+      return !FRASE_MARCADA.test(f) && !/\bconfirm(?:e|ar)\b/i.test(f) && numerosNovos(f, dito).length ? porMarca(f, MARCA) : f;
+    }).join('');
+  }
+  var GANHO = /\b(?:ganhos?|reduz\w*|reduc\w*|diminu\w*|metas?|objetivo|cair\w*|economi\w*|melhor\w*|aument\w*|ating\w*|alcanc\w*|pode\w*|permit\w*|sera\w*|proposta|esper(?:ado|ada|a-se)|mudancas?)\b/;
+  function temBase(contado, processo) { return DURACAO.test(contado) || sabe((processo || {}).tempo) && /\d/.test(util(processo.tempo)); }
+  // Plano, primeiro passo, cuidados, ganho do resumo e metas: vale na resposta nova e, na página, só na exibição do que está guardado.
+  function semNumeroInventado(rel, processo, respostas) {
+    if (!rel) return rel;
+    var dito = oQueContou(processo, respostas), duracao = temBase(contadas(processo, respostas).join(' ; '), processo);
+    function cada(lista, campos, f) { (Array.isArray(rel[lista]) ? rel[lista] : []).forEach(function (x) { if (x && !x.sem_dados) campos.forEach(function (k) { if (typeof x[k] === 'string') x[k] = f(x[k], dito, duracao); }); }); }
+    if (typeof rel.resumo === 'string') rel.resumo = juntar(rel.resumo.match(FRASES) || [rel.resumo]).map(function (f) { return GANHO.test(baixo(f)) ? propor(f, dito, duracao) : descrever(f, dito); }).join('');
+    cada('recomendacoes', ['acao', 'como'], propor);
+    if (typeof rel.primeiro_passo === 'string') rel.primeiro_passo = propor(rel.primeiro_passo, dito, duracao);
+    if (Array.isArray(rel.cuidados)) rel.cuidados = rel.cuidados.map(function (x) { return propor(x, dito, duracao); });
+    (Array.isArray(rel.indicadores) ? rel.indicadores : []).forEach(function (x) {
+      if (!x.a_definir && propor(x.meta, dito, duracao, true) !== x.meta) { x.a_definir = true; x.meta = META_A_DEFINIR; semNumeroNovo(x, contadas(processo, respostas).join(' ; ')); }
+      x.como_medir = propor(x.como_medir, dito, duracao); x.nome = propor(x.nome, dito, duracao, true);
+    });
+    cada('dimensoes', ['comentario'], descrever); cada('fluxo', ['comentario'], descrever); cada('desperdicios', ['onde', 'efeito'], descrever); cada('causas', ['problema', 'causa_raiz'], descrever);
+    return semOrfaos(rel, processo, respostas);
+  }
+  // cópia para mostrar: o que está guardado no aparelho não muda
+  function exibir(rel, processo, respostas) { return rel ? semNumeroInventado(sustentar(JSON.parse(JSON.stringify(rel)), processo, respostas), processo, respostas) : rel; }
+
   var AVISO = 'Sem dados para avaliar: ';
   function sustentar(rel, processo, respostas) {
     if (!rel) return rel;
@@ -253,7 +375,7 @@
     rel.avaliadas = notas.length;
     rel.nota_geral = notas.length >= MINIMO ? Math.round(notas.reduce(function (a, b) { return a + b; }, 0) / notas.length) : null;
     var lista = contadas(processo, respostas), tempo = temDados(DIMENSOES[2], processo, respostas), contado = lista.join(' ; ');
-    var duracao = DURACAO.test(contado) || sabe((processo || {}).tempo) && /\d/.test(util(processo.tempo));
+    var duracao = temBase(contado, processo);
     if (Array.isArray(rel.desperdicios)) rel.desperdicios.forEach(function (x) {
       if (!veioDoRelato(x.onde, lista, 0.5) || semBase([x.tipo, x.onde, x.efeito].join(' '), lista, tempo)) x.a_confirmar = true; else delete x.a_confirmar;
     });
@@ -271,5 +393,6 @@
       .concat((rel.conferir || rel.contradicoes || []).filter(function (x) { return String(x).indexOf(AVISO) !== 0; }));
     return semOrfaos(rel, processo, respostas);
   }
-  return { sustentar: sustentar, semOrfaos: semOrfaos, metaSemBase: metaSemBase, META_A_DEFINIR: META_A_DEFINIR, DURACAO: DURACAO, MINIMO: MINIMO, separar: separar, util: util, temDados: temDados, sabe: sabe, DIMENSOES: DIMENSOES, SEM_DADOS: SEM_DADOS, POSSIVEL: POSSIVEL, PERGUNTA_CAUSA: PERGUNTA_CAUSA };
+  return { exibir: exibir, semNumeroInventado: semNumeroInventado, numerosNovos: numerosNovos, oQueContou: oQueContou, prazos: prazos, quantias: quantias, valor: valor, baixo: baixo, numeroDeFora: numeroDeFora, MARCA: MARCA, SELO: SELO, LEGAL: LEGAL,
+    sustentar: sustentar, semOrfaos: semOrfaos, metaSemBase: metaSemBase, META_A_DEFINIR: META_A_DEFINIR, DURACAO: DURACAO, MINIMO: MINIMO, separar: separar, util: util, temDados: temDados, sabe: sabe, DIMENSOES: DIMENSOES, SEM_DADOS: SEM_DADOS, POSSIVEL: POSSIVEL, PERGUNTA_CAUSA: PERGUNTA_CAUSA };
 });

@@ -120,6 +120,7 @@ Campos:
 - indicadores: 3 ou 4, com como medir e meta realista; porcentagem só se o servidor deu um número de hoje para comparar, senão a meta é "a definir pelo gestor" (é uma proposta sua para o gestor validar; não escreva como se o órgão já a tivesse adotado).
 - cuidados: 2 a 4 cuidados (exigências que precisam ficar por lei ou controle real, quem precisa aprovar, comunicar a equipe e o cidadão, não criar controle novo que vire burocracia).
 - primeiro_passo: uma ação concreta para fazer nesta semana.
+- Em recomendacoes, cuidados, primeiro_passo e no ganho do resumo, não escreva prazo, porcentagem, valor nem quantidade que o servidor não contou: escreva "a definir pelo gestor".
 - suposicoes: até 4 frases curtas com o que você precisou supor sobre o processo para chegar ao diagnóstico (lista vazia se não supôs nada).
 - perguntas_em_aberto: até 4 perguntas curtas sobre o que o servidor não contou e que mudaria o diagnóstico.
 - sugestoes_site: até 3 nomes EXATOS de ferramentas ou trilhas do site, da lista abaixo, que ajudam neste caso.

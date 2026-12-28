@@ -14,9 +14,17 @@
   function ler() { try { return JSON.parse(localStorage.getItem(CHAVE)) || null; } catch (e) { return null; } }
   function gravar() { try { localStorage.setItem(CHAVE, JSON.stringify(est)); } catch (e) {} mostrarFicha(); }
   var est = ler() || {fase: 'form', processo: {}, respostas: [], atual: null, relatorio: null};
-  // diagnóstico guardado antes: nota sem dados e causa não contada são acertadas aqui, sem chamar a IA
+  // O que a tela, o PDF e o chat recebem: nota, causa, número e prazo sem dado são acertados aqui, sem chamar a IA.
+  // Só na exibição: o diagnóstico guardado fica como veio. A base é o que a pessoa tinha contado quando ele foi feito.
   var S = window.dbiaSustento;
-  function acertar() { if (S && est.relatorio) S.sustentar(est.relatorio, est.processo, est.respostas); }
+  function visto() {
+    var p = est.processo, r = est.respostas;
+    try {
+      var a = JSON.parse(est.feitoCom); p = {}; CAMPOS.forEach(function (c, i) { p[c] = a[0][i]; });
+      r = a[1].map(function (x) { return {pergunta: x[0], resposta: x[1]}; });
+    } catch (e) {}
+    return S && S.exibir ? S.exibir(est.relatorio, p, r) : est.relatorio;
+  }
 
   // ---------- diagnóstico já feito: voltar mostra o que está guardado, sem chamar a IA de novo ----------
   function assinatura() {
@@ -24,7 +32,6 @@
   }
   function jaFeito() { return !!est.relatorio && est.feitoCom === assinatura(); }
   if (est.fase === 'relatorio' && est.relatorio && !est.feitoCom) est.feitoCom = assinatura(); // guardado antes desta conferência
-  if (jaFeito()) acertar(); // só com as respostas que deram origem a ele
   var gerando = '', vez = 0; // diagnóstico em andamento e número do último pedido de pergunta
   // cada tela vira um passo do botão Voltar do navegador
   function passoNavegador(fase) {
@@ -76,7 +83,7 @@
     var t = ehExemplo() ? ['EXEMPLO FICTÍCIO, não é um processo real.'] : [];
     ROTULOS.forEach(function (c) { if (est.processo[c[1]]) t.push(c[0] + ': ' + String(est.processo[c[1]]).slice(0, 1500)); });
     est.respostas.forEach(function (r) { t.push('Perguntado: ' + r.pergunta + ' Respondido: ' + (r.resposta || 'não soube responder')); });
-    var R = est.relatorio;
+    var R = visto();
     if (R) {
       t.push('Resumo do diagnóstico: ' + R.resumo);
       t.push('Ações do plano: ' + (R.recomendacoes || []).map(function (r) { return r.acao; }).join('; '));
@@ -205,7 +212,8 @@
     var t = $('dg-resposta'); if (t && window.matchMedia('(min-width:901px)').matches) t.focus();
   }
 
-  var NOMES_HOR = {'rápida': 'Rápidas (até 30 dias)', 'média': 'Médio prazo (até 6 meses)', 'estrutural': 'Estruturais'};
+  var NOMES_HOR = {'rápida': 'Para começar já', 'média': 'Médio prazo', 'estrutural': 'Estruturais'};
+  var NOTA_PLANO = 'O prazo de cada ação é definido pelo gestor. Impacto e esforço são estimativa da IA.';
   function bolinhas(n) { var s = ''; for (var i = 1; i <= 5; i++) s += '<i class="' + (i <= n ? 'on' : '') + '"></i>'; return '<span class="dg-bol" aria-label="' + n + ' de 5">' + s + '</span>'; }
   var NIVEL = ['', 'muito burocrático', 'burocrático', 'razoável', 'bom', 'enxuto'];
   function semDados(x) { return !x.nota; }
@@ -222,7 +230,7 @@
   function aConferir(R) { return R.conferir || R.contradicoes || []; }
 
   function telaRelatorio() {
-    var R = est.relatorio, d = new Date(est.data || Date.now());
+    var R = visto(), d = new Date(est.data || Date.now());
     var porHor = {};
     (R.recomendacoes || []).forEach(function (r) { (porHor[r.horizonte] = porHor[r.horizonte] || []).push(r); });
     raiz.innerHTML = passos(3) +
@@ -244,7 +252,7 @@
         return '<li><b>' + esc(tipoDesp(x)) + ':</b> ' + esc(ponto(x.onde)) + ' <span>' + esc(efeitoDesp(x)) + '</span></li>'; }).join('') + '</ul>' : '') +
       (R.causas && R.causas.length ? '<h4>Causas de fundo</h4><ul class="dg-lista">' + R.causas.map(function (x) {
         return '<li><b>' + esc(x.problema) + '</b> <span>' + esc(causaTxt(x)) + '</span></li>'; }).join('') + '</ul>' : '') +
-      '<h4>Plano de mudança</h4>' + ['rápida', 'média', 'estrutural'].filter(function (h) { return porHor[h]; }).map(function (h) {
+      '<h4>Plano de mudança</h4><p class="dg-legenda">' + NOTA_PLANO + '</p>' + ['rápida', 'média', 'estrutural'].filter(function (h) { return porHor[h]; }).map(function (h) {
         return '<div class="dg-hor"><div class="dg-hor-t">' + NOMES_HOR[h] + '</div><ol>' + porHor[h].map(function (r) {
           return '<li><b>' + esc(r.acao) + '</b><span>' + esc(r.como) + '</span><small>Impacto ' + esc(r.impacto) + ' · esforço ' + esc(r.esforco) + (r.lei ? ' · ' + esc(r.lei) : '') + '</small></li>'; }).join('') + '</ol></div>';
       }).join('') +
@@ -295,7 +303,7 @@
     try {
       var j = await chamar({acao: 'relatorio', processo: est.processo, respostas: est.respostas});
       if (assinatura() !== com) return; // mudou o que foi contado enquanto montava
-      est.relatorio = j.relatorio; acertar(); est.feitoCom = com; est.data = Date.now();
+      est.relatorio = j.relatorio; est.feitoCom = com; est.data = Date.now();
       if (est.fase !== 'gerando') { gravar(); if (est.fase === 'perguntas' && !est.atual) telaPergunta(); return; }
       mostrarFeito();
       raiz.scrollIntoView({behavior: 'smooth', block: 'start'});
@@ -356,7 +364,7 @@
     }
     else if (b.id === 'dg-pdf') baixarPdf(b);
     else if (b.id === 'dg-conversar') {
-      var R = est.relatorio;
+      var R = visto();
       usarNoChat = true; levarContexto(); mostrarFicha();
       var txt = 'Fiz o diagnóstico do processo ' + est.processo.nome + '. Quero ajuda para colocar em prática o primeiro passo: ' + ponto(R.primeiro_passo);
       if (typeof window.preencher === 'function') window.preencher(txt); else location.hash = '#ferramenta';
@@ -390,7 +398,7 @@
     var rot = botao.textContent; botao.disabled = true; botao.textContent = '⏳ Preparando o PDF…';
     try {
       await carregarJsPdf();
-      var doc = montarPdf(est.relatorio);
+      var doc = montarPdf(visto());
       var nome = 'diagnostico-' + (est.processo.nome || 'processo').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) + '.pdf';
       var blob = doc.output('blob'), arq = new File([blob], nome, {type: 'application/pdf'});
       if (navigator.canShare && navigator.canShare({files: [arq]}) && /iPhone|iPad|Android/i.test(navigator.userAgent)) {
@@ -523,6 +531,7 @@
     }
 
     titulo('Plano de mudança');
+    paragrafo(NOTA_PLANO, {tam: 8.5, cor: COR.cinza, justo: false, depois: 2});
     var n = 0;
     ['rápida', 'média', 'estrutural'].forEach(function (h) {
       var lista = (R.recomendacoes || []).filter(function (r) { return r.horizonte === h; });

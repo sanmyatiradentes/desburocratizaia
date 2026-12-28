@@ -4,19 +4,8 @@
  * que não estão no que a pessoa contou saem marcados "(suposição da IA, confirme)" e entram em "Confira antes de usar".
  * O que falta saber vira pergunta. Metas ficam de fora: já têm selo próprio na tela e no PDF.
  */
-const { sustentar, separar, semOrfaos } = require('../../js/sustento.js'); // o mesmo código da página
-const MARCA = 'suposição da IA, confirme';
+const { sustentar, semOrfaos, semNumeroInventado, oQueContou, prazos, quantias, baixo, MARCA } = require('../../js/sustento.js'); // o mesmo código da página
 const simples = t => String(t == null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-const POR_EXTENSO = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12,
-  quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, noventa: 90 };
-const N = `\\d+(?:[.,]\\d+)?|${Object.keys(POR_EXTENSO).join('|')}`;
-const valor = n => POR_EXTENSO[n] || Number(n.replace(/\.(?=\d{3})/g, '').replace(',', '.'));
-const DEZENAS = new RegExp('\\b(vinte|trinta|quarenta|cinquenta|sessenta|noventa) e (um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove)\\b', 'g');
-// mesmo tamanho do original ("vinte e cinco" vira "25" e espaços): a posição achada aqui serve para copiar o trecho com acento
-const baixo = t => simples(t).toLowerCase().replace(DEZENAS, (tudo, d, u) => String(POR_EXTENSO[d] + POR_EXTENSO[u]).padEnd(tudo.length));
-const HORAS = { segundo: 1 / 3600, minuto: 1 / 60, hora: 1, dia: 24, semana: 168, mes: 720, ano: 8640 };
-const PRAZO = new RegExp(`(?<![\\w,.])(${N})(?:\\s*(?:a|ou|e|ate|-|–)\\s*(${N}))?\\s*(segundo|minuto|hora|dia|semana|mes|ano)(?:s|es)?\\b`, 'g');
-const QUANTIA = /(?<![\w,.])(\d+(?:[.,]\d+)?)\s*(%|pedidos?|processos?|solicitac(?:ao|oes)|requerimentos?|documentos?|certid(?:ao|oes)|servidores?|pessoas?|atendimentos?)/g;
 
 const FILA = /\b(filas?|esperas?|esperam|aguard\w+|parad[oa]s?|represad\w*|acumul\w+|ocios\w+)\b/;
 const NAO_E_FILA = /\b(se espera|espera-se|esperas? (?:que|receber|reduzir)|esperam (?:que|receber))\b/g;
@@ -26,27 +15,6 @@ const CONTOU_SISTEMA = /\b(sistemas?|softwares?|aplicativos?|plataformas?|portal
 const NOMEADOS = /\b(SEI|SIGED|SAJ|SAPIENS|SIAFI|SIAPE|SIGEPE|SUPER\.GOV|1Doc|e-Protocolo)\b/g; // com maiúsculas: "sei" também é verbo
 // a frase já diz que não sabe: não é invenção
 const ASSUME = /\ba confirmar\b|\bconfirme\b|suposicao|\bnao (?:foi |foram |ha )?(?:inform|cont|diss|soub|sab|dad)\w*|\bfalta (?:saber|informar|confirmar)|\bsem informacao/i;
-
-/** O que a pessoa contou. A pergunta da IA só vale como dito se a resposta não a nega; os números dela, só se a resposta confirma. */
-function oQueContou(processo, respostas) {
-  // "tempo de espera não foi informado" não é contar que há espera
-  const vale = v => { const x = separar(v); return x.falta ? x.tem : String(v); };
-  const base = Object.values(processo || {}).filter(v => typeof v === 'string').map(vale).join('\n');
-  let texto = base, comNumero = base;
-  for (const r of respostas || []) {
-    const resp = vale(r && r.resposta || '').trim(), s = simples(resp).toLowerCase();
-    if (!resp || /^nao sei\b/.test(s)) continue;
-    const nega = /^(nao|nenhum|nunca|nada)\b/.test(s), confirma = /^(sim|isso|exato|correto|certo)\b/.test(s);
-    texto += '\n' + (nega ? '' : `${r.pergunta || ''} `) + resp;
-    comNumero += '\n' + (confirma ? `${r.pergunta || ''} ` : '') + resp;
-  }
-  const t = simples(texto), n = baixo(comNumero);
-  return { t: t.toLowerCase(), prazos: new Set(prazos(n).map(p => p.h)), numeros: new Set((n.match(new RegExp(`(?<![\\w])(?:${N})(?![\\w])`, 'g')) || []).map(valor)) };
-}
-function prazos(t) {
-  // "um segundo servidor confere": aí "segundo" é ordem, não tempo
-  return [...t.matchAll(PRAZO)].filter(m => !(m[3] === 'segundo' && /^(?:um|uma)$/.test(m[1]))).flatMap(m => [m[1], m[2]].filter(Boolean).map(x => ({ h: Math.round(valor(x) * HORAS[m[3]] * 3600) / 3600, i: m.index, n: m[0].length })));
-}
 
 /** Lista do que a frase afirma e a pessoa não contou: [{tipo, trecho}] */
 function naoContado(frase, dito, soNomeados) {
@@ -60,12 +28,12 @@ function naoContado(frase, dito, soNomeados) {
     if (!new RegExp(`(?<!\\b(?:nao|eu|so|que) )\\b${nome}\\b`).test(dito.t)) achados.push({ tipo: 'sistema', trecho: m[1] });
   }
   if (soNomeados) { // proposta pode ter prazo e ferramenta nova, mas não uma porcentagem que ninguém informou
-    for (const m of s.matchAll(QUANTIA)) if (m[2] === '%' && !dito.numeros.has(valor(m[1]))) achados.push({ tipo: 'numero', trecho: como(m.index, m[0].length) });
+    for (const q of quantias(s)) if (q.de === '%' && !dito.numeros.has(q.v)) achados.push({ tipo: 'numero', trecho: como(q.i, q.n) });
     return achados;
   }
   if (!/\b(lei|decreto|lc)\s+(?:n\S*\s+)?\d/.test(s)) {
     for (const p of prazos(s)) if (!dito.prazos.has(p.h)) achados.push({ tipo: 'tempo', trecho: como(p.i, p.n) });
-    for (const m of s.matchAll(QUANTIA)) if (!dito.numeros.has(valor(m[1])) && !/^\s*lean/.test(s.slice(m.index + m[0].length))) achados.push({ tipo: 'numero', trecho: como(m.index, m[0].length) });
+    for (const q of quantias(s)) if (!dito.numeros.has(q.v) && !/^\s*lean/.test(s.slice(q.i + q.n))) achados.push({ tipo: 'numero', trecho: como(q.i, q.n) });
   }
   const f = FILA.exec(s.replace(NAO_E_FILA, t => ' '.repeat(t.length)));
   if (f && !CONTOU_FILA.test(dito.t)) achados.push({ tipo: 'fila', trecho: como(f.index, f[0].length) });
@@ -131,6 +99,8 @@ function conferir(rel, processo, respostas) {
   rel.conferir = [...semNota, ...lista(rel.contradicoes), ...avisos, ...lista(rel.suposicoes).slice(0, 4).map(s => `Suposição da IA: ${s}`), ...perguntas.map(p => `Falta saber: ${p}`)];
   if ((rel.indicadores || []).some(x => !x.a_definir)) rel.conferir.push('As metas são sugestão da IA. O gestor precisa validar antes de adotar.');
   delete rel.suposicoes; delete rel.perguntas_em_aberto;
+  semNumeroInventado(rel, processo, respostas); // plano, primeiro passo, ganho e metas: número que ninguém informou fica a definir
+  if (!(rel.indicadores || []).some(x => !x.a_definir)) rel.conferir = rel.conferir.filter(x => !/^As metas são sugestão/.test(x));
   return semOrfaos(rel, processo, respostas); // a meta trocada por "a definir" não deixa aviso falando dela
 }
 
