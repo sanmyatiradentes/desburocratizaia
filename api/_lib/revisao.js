@@ -75,7 +75,7 @@ function consertar(t) {
     .replace(/\s+([,.;:!?])/g, '$1').replace(/([,;:])\1+/g, '$1').replace(/[ \t]{2,}/g, ' ').trim();
 }
 
-const CAMPOS = { dimensoes: ['comentario'], fluxo: ['etapa', 'comentario'], desperdicios: ['tipo', 'onde', 'efeito'], causas: ['problema', 'causa_raiz'],
+const CAMPOS = { dimensoes: ['comentario'], fluxo: ['etapa', 'comentario'], desperdicios: ['tipo', 'onde', 'efeito'], causas: ['problema', 'causa_raiz', 'perguntar'],
   recomendacoes: ['acao', 'como'], base_legal: ['como_ajuda'], indicadores: ['nome', 'como_medir', 'meta'] };
 // [objeto, chave] de cada texto escrito pela IA; norma, link e nomes fixos ficam de fora
 function textos(rel) {

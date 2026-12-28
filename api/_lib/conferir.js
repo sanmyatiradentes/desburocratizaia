@@ -4,6 +4,7 @@
  * que não estão no que a pessoa contou saem marcados "(suposição da IA, confirme)" e entram em "Confira antes de usar".
  * O que falta saber vira pergunta. Metas ficam de fora: já têm selo próprio na tela e no PDF.
  */
+const { sustentar } = require('../../js/sustento.js'); // o mesmo código da página
 const MARCA = 'suposição da IA, confirme';
 const simples = t => String(t == null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const POR_EXTENSO = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12,
@@ -84,6 +85,9 @@ const AVISO = {
 
 function conferir(rel, processo, respostas) {
   const dito = oQueContou(processo, respostas), achados = [];
+  // a pergunta sobre a causa não pode trazer um fato que a pessoa não contou: aí vale a pergunta padrão
+  for (const c of rel.causas || []) if (naoContado(c.perguntar, dito).length) c.perguntar = '';
+  sustentar(rel, processo, respostas); // nota sem dados e causa que não veio do relato
   const tratar = (o, k, soNomeados, destino) => {
     if (typeof o[k] !== 'string') return;
     if (destino && destino !== k) {
@@ -101,6 +105,7 @@ function conferir(rel, processo, respostas) {
   tratar(rel, 'resumo');
   // o campo que pode receber a marca do nome curto é lido primeiro: a marca não pode esconder o que ele mesmo inventa
   for (const [lista, campos, destino] of HOJE) for (const it of rel[lista] || []) {
+    if (it.sem_dados) continue;
     for (const k of campos.filter(c => !NOME_CURTO.has(c))) tratar(it, k);
     for (const k of campos.filter(c => NOME_CURTO.has(c))) tratar(it, k, false, destino);
   }
@@ -115,7 +120,8 @@ function conferir(rel, processo, respostas) {
   const lista = v => (Array.isArray(v) ? v : []).filter(x => typeof x === 'string' && x.trim()).map(x => x.trim().slice(0, 300));
   const perguntas = lista(rel.perguntas_em_aberto).slice(0, 4);
   if (!dito.prazos.size && !perguntas.some(p => /tempo|dias|prazo|demora/i.test(p))) perguntas.unshift('Quanto tempo o processo leva hoje, do pedido à entrega?');
-  rel.conferir = [...lista(rel.contradicoes), ...avisos, ...lista(rel.suposicoes).slice(0, 4).map(s => `Suposição da IA: ${s}`), ...perguntas.map(p => `Falta saber: ${p}`)];
+  const semNota = (rel.conferir || []).slice(0, (rel.dimensoes || []).some(d => d.sem_dados) ? 1 : 0); // aviso posto por sustentar()
+  rel.conferir = [...semNota, ...lista(rel.contradicoes), ...avisos, ...lista(rel.suposicoes).slice(0, 4).map(s => `Suposição da IA: ${s}`), ...perguntas.map(p => `Falta saber: ${p}`)];
   if ((rel.indicadores || []).length) rel.conferir.push('As metas são sugestão da IA. O gestor precisa validar antes de adotar.');
   delete rel.suposicoes; delete rel.perguntas_em_aberto;
   return rel;

@@ -14,6 +14,9 @@
   function ler() { try { return JSON.parse(localStorage.getItem(CHAVE)) || null; } catch (e) { return null; } }
   function gravar() { try { localStorage.setItem(CHAVE, JSON.stringify(est)); } catch (e) {} mostrarFicha(); }
   var est = ler() || {fase: 'form', processo: {}, respostas: [], atual: null, relatorio: null};
+  // diagnóstico guardado antes: nota sem dados e causa não contada são acertadas aqui, sem chamar a IA
+  var S = window.dbiaSustento;
+  function acertar() { if (S && est.relatorio) S.sustentar(est.relatorio, est.processo, est.respostas); }
 
   // ---------- diagnóstico já feito: voltar mostra o que está guardado, sem chamar a IA de novo ----------
   function assinatura() {
@@ -21,6 +24,7 @@
   }
   function jaFeito() { return !!est.relatorio && est.feitoCom === assinatura(); }
   if (est.fase === 'relatorio' && est.relatorio && !est.feitoCom) est.feitoCom = assinatura(); // guardado antes desta conferência
+  if (jaFeito()) acertar(); // só com as respostas que deram origem a ele
   var gerando = '', vez = 0; // diagnóstico em andamento e número do último pedido de pergunta
   // cada tela vira um passo do botão Voltar do navegador
   function passoNavegador(fase) {
@@ -203,6 +207,12 @@
 
   var NOMES_HOR = {'rápida': 'Rápidas (até 30 dias)', 'média': 'Médio prazo (até 6 meses)', 'estrutural': 'Estruturais'};
   function bolinhas(n) { var s = ''; for (var i = 1; i <= 5; i++) s += '<i class="' + (i <= n ? 'on' : '') + '"></i>'; return '<span class="dg-bol" aria-label="' + n + ' de 5">' + s + '</span>'; }
+  var NIVEL = ['', 'muito burocrático', 'burocrático', 'razoável', 'bom', 'enxuto'];
+  function semDados(x) { return !x.nota; }
+  // nota geral: só com a maioria das partes avaliadas
+  function textoNota(R) { return !R.nota_geral ? 'sem dados para dar nota' : NIVEL[R.nota_geral]; }
+  function baseNota(R) { return R.nota_geral && R.avaliadas && R.avaliadas < 5 ? 'média de ' + R.avaliadas + ' das 5 partes' : ''; }
+  function causaTxt(x) { return (x.a_confirmar ? 'Possível causa, a confirmar: ' : 'Causa: ') + ponto(x.causa_raiz) + (x.a_confirmar ? ' O que perguntar: ' + x.perguntar : ''); }
   function classeFluxo(c) { return c === 'agrega valor' ? 'valor' : c === 'necessária' ? 'nec' : 'desp'; }
 
   // diagnóstico guardado antes do quadro completo só tem as contradições
@@ -216,21 +226,21 @@
       '<div class="dg-caixa dg-rel">' +
       '<div class="dg-rel-topo"><div><div class="dg-num">Diagnóstico de processo · ' + d.toLocaleDateString('pt-BR') + '</div>' +
         '<h3>' + esc(R.titulo) + '</h3>' + (ehExemplo() ? '<span class="dg-selo">Exemplo fictício</span>' : '') + (est.processo.orgao ? '<p class="dg-sub">' + esc(est.processo.orgao) + (est.processo.estado ? ' · ' + esc(est.processo.estado) : '') + '</p>' : '') + '</div>' +
-        '<div class="dg-nota"><b>' + R.nota_geral + '</b><span>de 5</span><small>' + ['', 'muito burocrático', 'burocrático', 'razoável', 'bom', 'enxuto'][R.nota_geral] + '</small></div></div>' +
+        '<div class="dg-nota">' + (R.nota_geral ? '<b>' + R.nota_geral + '</b><span>de 5</span>' : '') + '<small>' + textoNota(R) + '</small>' + (baseNota(R) ? '<small>' + baseNota(R) + '</small>' : '') + '</div></div>' +
       '<div class="dg-acoes-rel"><button class="btn-primary" id="dg-pdf">📄 Baixar em PDF</button><button class="hj-btn" id="dg-conversar">💬 Conversar com a IA sobre o diagnóstico</button></div>' +
       ((R.texto_v || 1) < 2 ? '<p class="dg-aviso">Este diagnóstico foi feito antes da última melhoria do texto e pode ter palavras sem acento. <button class="dg-link" id="dg-atualizar">Gerar de novo com as mesmas respostas</button></p>' : '') +
       (R.revisado === false ? '<p class="dg-erro">A revisão automática do texto não terminou desta vez. Leia com atenção antes de usar.</p>' : '') +
       (aConferir(R).length ? '<h4>Confira antes de usar</h4><ul class="dg-lista">' + aConferir(R).map(function (x) { return '<li><span>' + esc(x) + '</span></li>'; }).join('') + '</ul>' : '') +
       '<h4>Resumo</h4><p>' + esc(R.resumo) + '</p>' +
       '<h4>Como o processo está</h4><ul class="dg-dims">' + (R.dimensoes || []).map(function (x) {
-        return '<li><div><b>' + esc(x.nome) + '</b>' + bolinhas(x.nota) + '</div><span>' + esc(x.comentario) + '</span></li>'; }).join('') + '</ul>' +
+        return '<li><div><b>' + esc(x.nome) + '</b>' + (semDados(x) ? '<em class="dg-selo">sem dados para avaliar</em>' : bolinhas(x.nota)) + '</div><span>' + esc(x.comentario) + '</span></li>'; }).join('') + '</ul>' +
       '<h4>O fluxo de hoje, etapa por etapa</h4><ol class="dg-fluxo">' + (R.fluxo || []).map(function (f) {
         return '<li class="' + classeFluxo(f.classe) + '"><div><b>' + esc(f.etapa) + '</b><em>' + esc(f.classe) + '</em></div><span>' + esc(f.comentario) + '</span></li>'; }).join('') + '</ol>' +
       '<p class="dg-legenda"><em class="valor">agrega valor</em> o que quem é atendido quer · <em class="nec">necessária</em> exigida por lei ou controle real · <em class="desp">desperdício</em> pode sair ou ser simplificada</p>' +
       (R.desperdicios && R.desperdicios.length ? '<h4>Desperdícios encontrados</h4><ul class="dg-lista">' + R.desperdicios.map(function (x) {
         return '<li><b>' + esc(maiuscula(x.tipo)) + ':</b> ' + esc(ponto(x.onde)) + ' <span>' + esc(ponto(x.efeito)) + '</span></li>'; }).join('') + '</ul>' : '') +
       (R.causas && R.causas.length ? '<h4>Causas de fundo</h4><ul class="dg-lista">' + R.causas.map(function (x) {
-        return '<li><b>' + esc(x.problema) + '</b> <span>Causa: ' + esc(x.causa_raiz) + '</span></li>'; }).join('') + '</ul>' : '') +
+        return '<li><b>' + esc(x.problema) + '</b> <span>' + esc(causaTxt(x)) + '</span></li>'; }).join('') + '</ul>' : '') +
       '<h4>Plano de mudança</h4>' + ['rápida', 'média', 'estrutural'].filter(function (h) { return porHor[h]; }).map(function (h) {
         return '<div class="dg-hor"><div class="dg-hor-t">' + NOMES_HOR[h] + '</div><ol>' + porHor[h].map(function (r) {
           return '<li><b>' + esc(r.acao) + '</b><span>' + esc(r.como) + '</span><small>Impacto ' + esc(r.impacto) + ' · esforço ' + esc(r.esforco) + (r.lei ? ' · ' + esc(r.lei) : '') + '</small></li>'; }).join('') + '</ol></div>';
@@ -282,7 +292,7 @@
     try {
       var j = await chamar({acao: 'relatorio', processo: est.processo, respostas: est.respostas});
       if (assinatura() !== com) return; // mudou o que foi contado enquanto montava
-      est.relatorio = j.relatorio; est.feitoCom = com; est.data = Date.now();
+      est.relatorio = j.relatorio; acertar(); est.feitoCom = com; est.data = Date.now();
       if (est.fase !== 'gerando') { gravar(); if (est.fase === 'perguntas' && !est.atual) telaPergunta(); return; }
       mostrarFeito();
       raiz.scrollIntoView({behavior: 'smooth', block: 'start'});
@@ -468,9 +478,12 @@
     doc.text(lt0.slice(0, 3), M, lt0.length > 2 ? 32 : 34);
     // nota geral no canto
     doc.setFillColor(COR.marinho[0], COR.marinho[1], COR.marinho[2]); doc.roundedRect(W - M - 28, 10, 28, 28, 3, 3, 'F');
-    fonte('bold', 22); cor(COR.ouro); doc.text(String(R.nota_geral), W - M - 14, 24, {align: 'center'});
-    fonte('normal', 7.5); doc.setTextColor(217, 214, 228); doc.text('de 5', W - M - 14, 29, {align: 'center'});
-    doc.text(['', 'muito burocrático', 'burocrático', 'razoável', 'bom', 'enxuto'][R.nota_geral], W - M - 14, 34, {align: 'center'});
+    if (R.nota_geral) {
+      fonte('bold', 22); cor(COR.ouro); doc.text(String(R.nota_geral), W - M - 14, baseNota(R) ? 21 : 24, {align: 'center'});
+      fonte('normal', 7.5); doc.setTextColor(217, 214, 228); doc.text('de 5', W - M - 14, baseNota(R) ? 26 : 29, {align: 'center'});
+      doc.text(textoNota(R), W - M - 14, baseNota(R) ? 30 : 34, {align: 'center'});
+      if (baseNota(R)) { fonte('normal', 6); doc.text(baseNota(R), W - M - 14, 34.5, {align: 'center'}); }
+    } else { fonte('normal', 7.5); doc.setTextColor(217, 214, 228); doc.text(['sem dados', 'para dar nota'], W - M - 14, 23, {align: 'center'}); }
     y = 56;
     if (ehExemplo()) paragrafo('EXEMPLO FICTÍCIO. Os dados abaixo são inventados e servem só para mostrar como o diagnóstico funciona.', {tam: 9.5, estilo: 'bold', cor: COR.desp, justo: false, depois: 2});
     var info = [est.processo.orgao, est.processo.estado, 'Gerado em ' + data].filter(Boolean).join('  ·  ');
@@ -485,7 +498,7 @@
       fonte('normal', 9.5); var lc = doc.splitTextToSize(pdfTexto(x.comentario), L - 62);
       cabe(altura(lc, 9.5) + 3);
       fonte('bold', 10); cor(COR.tinta); doc.text(pdfTexto(x.nome), M, y + 3.5);
-      bolinhas(x.nota, M + 2, y + 8.3);
+      if (semDados(x)) { fonte('normal', 8.5); cor(COR.desp); doc.text('sem dados para avaliar', M, y + 8.6); } else bolinhas(x.nota, M + 2, y + 8.3);
       fonte('normal', 9.5); cor([55, 58, 78]); doc.text(lc, M + 62, y + 3.5);
       y += Math.max(altura(lc, 9.5), 11) + 2;
     });
@@ -503,7 +516,7 @@
     }
     if (R.causas && R.causas.length) {
       titulo('Causas de fundo');
-      R.causas.forEach(function (x) { item(x.problema, 'Causa: ' + ponto(x.causa_raiz), {marca: COR.ouroEsc}); });
+      R.causas.forEach(function (x) { item(x.problema, causaTxt(x), {marca: COR.ouroEsc}); });
     }
 
     titulo('Plano de mudança');

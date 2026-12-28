@@ -65,7 +65,7 @@ const ESQ_RELATORIO = {
     desperdicios: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
       tipo: { type: 'STRING' }, onde: { type: 'STRING' }, efeito: { type: 'STRING' } }, required: ['tipo', 'onde', 'efeito'] } },
     causas: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
-      problema: { type: 'STRING' }, causa_raiz: { type: 'STRING' } }, required: ['problema', 'causa_raiz'] } },
+      problema: { type: 'STRING' }, causa_raiz: { type: 'STRING' }, perguntar: { type: 'STRING' } }, required: ['problema', 'causa_raiz', 'perguntar'] } },
     recomendacoes: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
       acao: { type: 'STRING' }, como: { type: 'STRING' }, horizonte: { type: 'STRING', enum: ['rápida', 'média', 'estrutural'] },
       impacto: { type: 'STRING', enum: ['alto', 'médio', 'baixo'] }, esforco: { type: 'STRING', enum: ['alto', 'médio', 'baixo'] },
@@ -111,10 +111,10 @@ NÃO INVENTE A SITUAÇÃO DE HOJE: tempo de espera, tempo por etapa, fila, volum
 Campos:
 - titulo: "Diagnóstico — <nome curto do processo>".
 - resumo: 3 a 5 frases: como o processo está, o principal gargalo e o ganho esperado se as mudanças forem feitas.
-- nota_geral: de 1 (muito burocrático) a 5 (enxuto), e dimensoes: exatamente estas 5, cada uma com nota de 1 a 5 e um comentário de uma frase: "Fluxo e etapas", "Exigências e documentos", "Tempo e filas", "Uso de tecnologia", "Foco em quem é atendido".
+- nota_geral: de 1 (muito burocrático) a 5 (enxuto), e dimensoes: exatamente estas 5, cada uma com nota de 1 a 5 e um comentário de uma frase: "Fluxo e etapas", "Exigências e documentos", "Tempo e filas", "Uso de tecnologia", "Foco em quem é atendido". Se o servidor não contou nada sobre uma delas, escreva isso no comentário, sem supor. Não cite notas no resumo.
 - fluxo: as etapas de hoje, na ordem, cada uma classificada como "agrega valor", "necessária" (não agrega, mas é exigida por lei ou controle real) ou "desperdício", com comentário curto.
 - desperdicios: os que aparecem, usando os 8 desperdícios Lean adaptados ao serviço público (espera, retrabalho/defeitos, excesso de processamento, transporte/tramitação, movimentação, estoque/fila, superprodução, talento não aproveitado).
-- causas: 2 a 4 problemas com a causa raiz (pense nos 5 porquês; trate a causa, não o sintoma).
+- causas: 2 a 4 problemas com a causa raiz (pense nos 5 porquês; trate a causa, não o sintoma). Use as palavras do servidor quando a causa foi contada por ele. perguntar: uma pergunta curta que ele pode fazer a quem executa para confirmar a causa, sem afirmar nada que não foi contado.
 - recomendacoes: 5 a 8 ações, das mais rápidas às estruturais. horizonte: "rápida" (até 30 dias), "média" (até 6 meses) ou "estrutural". "como": 1 a 2 frases práticas. "lei": a referência [Ln] da base que ampara a ação, se houver (só o código, ex.: "L3"), ou vazio.
 - base_legal: de 2 a 6 itens SÓ da BASE LEGAL CONFERIDA abaixo, com ref = código [Ln] e "como_ajuda" = como aquele dispositivo ampara a mudança neste processo, respeitando o LIMITE. Não cite nada fora da base.
 - indicadores: 3 ou 4, com como medir e meta realista (é uma proposta sua para o gestor validar; não escreva como se o órgão já a tivesse adotado).
