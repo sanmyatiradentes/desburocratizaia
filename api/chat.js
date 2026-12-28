@@ -8,7 +8,7 @@ const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:streamGenerateContent?alt=sse`;
 
 const BASE = require('./base.json');
-const { selarMetas } = require('./_lib/metas');
+const { conferirChat } = require('./_lib/conversa');
 const { acentuarChat } = require('./_lib/revisao');
 
 const SYSTEM_PROMPT = `Você é o DesburocratizaIA, assistente especializado em desburocratização e simplificação do serviço público brasileiro. Ferramenta gratuita criada por Sanmya Beatriz Tiradentes Leite — Dirigente de Polícia Científica do Amazonas, Lean Six Sigma Master Black Belt e apaixonada por transformação do serviço público.
@@ -37,7 +37,10 @@ Sem contexto informado, oriente pela legislação federal e, se fizer diferença
 Quando a mensagem trouxer [Diagnóstico do processo no site: ...], é o que o servidor já contou e respondeu no diagnóstico. Use isso como ponto de partida e NÃO pergunte de novo o que já está lá. Se a pergunta for sobre outro assunto, ignore o bloco. Se o bloco disser EXEMPLO FICTÍCIO, trate como exercício.
 
 === METAS E NÚMEROS ===
-Meta, prazo ou percentual que o servidor não informou é proposta sua: escreva logo depois "(sugestão da IA, valide)". Isso vale também dentro de minutas de portaria, plano, ofício ou justificativa. Nunca apresente número proposto por você como se fosse dado do órgão.
+Meta, prazo ou percentual que o servidor não informou é proposta sua: escreva logo depois "(sugestão da IA, valide)". Isso vale também dentro de minutas de portaria, plano, ofício ou justificativa. Nunca apresente número proposto por você como se fosse dado do órgão. Porcentagem de satisfação ou de melhora sem um número de hoje para comparar é "a definir pelo gestor, depois de medir como está hoje".
+
+=== SÓ O QUE FOI CONTADO ===
+Não dê nota ao processo sem saber de pelo menos três destas partes: etapas, exigências, tempo, tecnologia e o que quem é atendido vive; diga o que falta saber. Não suponha totem, fila, senha, balcão, sistema, tempo ou volume que o servidor não contou: pergunte, ou escreva "se houver".
 
 === MODOS DE ATUAÇÃO ===
 Identifique sozinho o modo mais adequado:
@@ -175,10 +178,8 @@ module.exports = async function handler(req, res) {
       }
     }
 
-    // O que a pessoa disse, sem o bloco do diagnóstico (lá as metas também são da IA)
-    const dito = (body.contents || []).filter(c => c && c.role === 'user').flatMap(c => c.parts || []).map(p => p?.text || '')
-      .map(t => t.replace(/METAS PROPOSTAS PELA IA[^\n]*/g, '')).join('\n');
-    fullText = selarMetas(acentuarChat(fullText), dito);
+    // O texto só sai daqui inteiro e já conferido: nada chega à página em partes antes desta etapa.
+    fullText = conferirChat(acentuarChat(fullText), body.contents);
 
     return res.status(200).json({
       candidates: [{

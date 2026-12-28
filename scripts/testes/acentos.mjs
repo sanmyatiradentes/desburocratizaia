@@ -30,7 +30,7 @@ const responder = async (rota, corpo, resposta) => {
   finally { globalThis.fetch = antes; if (chave === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = chave; }
 };
 const ia = x => ({ candidates: [{ content: { parts: [{ text: x }] } }] });
-const r = await responder(chat, { contents: [{ role: 'user', parts: [{ text: 'oi' }] }] }, () => new Response('data: ' + JSON.stringify(ia('A gestao da fila nao e simples.')) + '\n\n'));
+const r = await responder(chat, { contents: [{ role: 'user', parts: [{ text: 'Como cuidar da fila?' }] }] }, () => new Response('data: ' + JSON.stringify(ia('A gestao da fila nao e simples.')) + '\n\n'));
 assert.equal(r.c, 200); assert.equal(r.d.candidates[0].content.parts[0].text, 'A gestão da fila não é simples.');
 const q = await responder(diagnostico, { acao: 'pergunta', processo: { nome: 'Emissao', etapas: 'pede e recebe' } }, () => Response.json(ia(JSON.stringify({ pronto: false, pergunta: 'Quem faz a conferencia da solicitacao?', por_que: 'Ajuda.', exemplos: ['A direcao'] }))));
 assert.equal(q.d.pergunta, 'Quem faz a conferência da solicitação?'); assert.deepEqual(q.d.exemplos, ['A direção']);

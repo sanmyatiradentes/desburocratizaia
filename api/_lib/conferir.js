@@ -4,7 +4,7 @@
  * que não estão no que a pessoa contou saem marcados "(suposição da IA, confirme)" e entram em "Confira antes de usar".
  * O que falta saber vira pergunta. Metas ficam de fora: já têm selo próprio na tela e no PDF.
  */
-const { sustentar, separar } = require('../../js/sustento.js'); // o mesmo código da página
+const { sustentar, separar, semOrfaos } = require('../../js/sustento.js'); // o mesmo código da página
 const MARCA = 'suposição da IA, confirme';
 const simples = t => String(t == null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const POR_EXTENSO = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12,
@@ -14,8 +14,8 @@ const valor = n => POR_EXTENSO[n] || Number(n.replace(/\.(?=\d{3})/g, '').replac
 const DEZENAS = new RegExp('\\b(vinte|trinta|quarenta|cinquenta|sessenta|noventa) e (um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove)\\b', 'g');
 // mesmo tamanho do original ("vinte e cinco" vira "25" e espaços): a posição achada aqui serve para copiar o trecho com acento
 const baixo = t => simples(t).toLowerCase().replace(DEZENAS, (tudo, d, u) => String(POR_EXTENSO[d] + POR_EXTENSO[u]).padEnd(tudo.length));
-const HORAS = { minuto: 1 / 60, hora: 1, dia: 24, semana: 168, mes: 720, ano: 8640 };
-const PRAZO = new RegExp(`(?<![\\w,.])(${N})(?:\\s*(?:a|ou|e|ate|-|–)\\s*(${N}))?\\s*(minuto|hora|dia|semana|mes|ano)(?:s|es)?\\b`, 'g');
+const HORAS = { segundo: 1 / 3600, minuto: 1 / 60, hora: 1, dia: 24, semana: 168, mes: 720, ano: 8640 };
+const PRAZO = new RegExp(`(?<![\\w,.])(${N})(?:\\s*(?:a|ou|e|ate|-|–)\\s*(${N}))?\\s*(segundo|minuto|hora|dia|semana|mes|ano)(?:s|es)?\\b`, 'g');
 const QUANTIA = /(?<![\w,.])(\d+(?:[.,]\d+)?)\s*(%|pedidos?|processos?|solicitac(?:ao|oes)|requerimentos?|documentos?|certid(?:ao|oes)|servidores?|pessoas?|atendimentos?)/g;
 
 const FILA = /\b(filas?|esperas?|esperam|aguard\w+|parad[oa]s?|represad\w*|acumul\w+|ocios\w+)\b/;
@@ -44,7 +44,8 @@ function oQueContou(processo, respostas) {
   return { t: t.toLowerCase(), prazos: new Set(prazos(n).map(p => p.h)), numeros: new Set((n.match(new RegExp(`(?<![\\w])(?:${N})(?![\\w])`, 'g')) || []).map(valor)) };
 }
 function prazos(t) {
-  return [...t.matchAll(PRAZO)].flatMap(m => [m[1], m[2]].filter(Boolean).map(x => ({ h: Math.round(valor(x) * HORAS[m[3]] * 60) / 60, i: m.index, n: m[0].length })));
+  // "um segundo servidor confere": aí "segundo" é ordem, não tempo
+  return [...t.matchAll(PRAZO)].filter(m => !(m[3] === 'segundo' && /^(?:um|uma)$/.test(m[1]))).flatMap(m => [m[1], m[2]].filter(Boolean).map(x => ({ h: Math.round(valor(x) * HORAS[m[3]] * 3600) / 3600, i: m.index, n: m[0].length })));
 }
 
 /** Lista do que a frase afirma e a pessoa não contou: [{tipo, trecho}] */
@@ -130,7 +131,7 @@ function conferir(rel, processo, respostas) {
   rel.conferir = [...semNota, ...lista(rel.contradicoes), ...avisos, ...lista(rel.suposicoes).slice(0, 4).map(s => `Suposição da IA: ${s}`), ...perguntas.map(p => `Falta saber: ${p}`)];
   if ((rel.indicadores || []).some(x => !x.a_definir)) rel.conferir.push('As metas são sugestão da IA. O gestor precisa validar antes de adotar.');
   delete rel.suposicoes; delete rel.perguntas_em_aberto;
-  return rel;
+  return semOrfaos(rel, processo, respostas); // a meta trocada por "a definir" não deixa aviso falando dela
 }
 
-module.exports = { conferir, oQueContou, naoContado, MARCA };
+module.exports = { conferir, oQueContou, naoContado, prazos, baixo, MARCA };

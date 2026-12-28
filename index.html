@@ -1537,7 +1537,8 @@ async function enviar(){
   try{
     const resp = await pedirResposta(montarContents(parts));
     rmTyping(); addResposta(resp);
-    hist.push({role:'user', content:exibir});
+    // o arquivo não é reenviado: o servidor precisa saber que ele existiu para conferir a conversa
+    hist.push({role:'user', content: txt && anexos.length ? `${txt}\n[Arquivos enviados: ${anexos.map(a => a.nome).join(', ')}]` : exibir});
     hist.push({role:'assistant', content:resp});
     if(hist.length > 20) hist = hist.slice(-20);
   }catch(e){
@@ -1674,7 +1675,7 @@ if(consentiu) verificarGemini();
 <script src="/js/hoje.js?v=7" defer></script>
 <script src="/js/notificacoes.js?v=7" defer></script>
 <script src="/js/app.js?v=7"></script>
-<script src="/js/sustento.js?v=2" defer></script>
+<script src="/js/sustento.js?v=3" defer></script>
 <script src="/js/diagnostico.js?v=6" defer></script>
 </body>
 </html>

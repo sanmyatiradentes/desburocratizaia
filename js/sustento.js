@@ -3,6 +3,8 @@
  *  - dimensão sem nada que a sustente fica sem nota: "sem dados para avaliar", fora da média, da tela e do PDF;
  *  - dizer que o dado NÃO foi informado, em qualquer redação, não é dado: nem na resposta, nem no comentário da IA;
  *  - desperdício sem base no relato sai "a confirmar", e meta com número que ninguém informou fica a definir;
+ *  - uma menção solta a documento ou a etapa não sustenta nota: veja PARTES_FLUXO e PARTES_EXIGENCIA;
+ *  - aviso de "Confira antes de usar" só fica se o trecho de que ele fala ainda está no diagnóstico;
  *  - causa que não está no que a pessoa contou vira "possível causa, a confirmar", com o que perguntar.
  * Passar duas vezes pelo mesmo diagnóstico dá o mesmo resultado. */
 (function (raiz, fabrica) {
@@ -85,12 +87,27 @@
   var VIVE = /\b(?:reclam\w*|queix\w*|esper\w*|demor\w*|precisa\w*|volta\w*|busca\w*|retira\w*|liga\w*|avis\w*|acompanh\w*|presencial\w*|balcao|atendid\w*|nao (?:sabe|entende|consegue|e informad\w*|recebe\w*)|sem informac\w*|perde\w*|desist\w*)\b/;
   function frases(t) { return simples(t).split(/[.!?;\n]+/).map(function (f) { return f.trim(); }).filter(Boolean); }
 
-  // sustenta: o que foi contado fala disso. pergunta: a pergunta da IA era sobre isso, e a pessoa respondeu.
+  // Base mínima de "Fluxo e etapas" e "Exigências e documentos", somando tudo o que a pessoa contou:
+  //  - fluxo: três ações diferentes, ou duas ações com dois participantes diferentes ("o RH confere, a chefia assina");
+  //  - exigências: dois tipos diferentes (documento e assinatura, por exemplo), ou um tipo com a quantidade ("três cópias").
+  // Quem respondeu a uma pergunta da entrevista sobre o assunto também dá base, como nas outras partes.
+  var PARTES_FLUXO = /\b(?:pede\w*|pedir|solicit|requer(?!iment)|receb|cheg|mand|envi|encaminh|remet|assin|confer|analis|verific|digit|registr|cadastr|protocola|imprim|preench|despach|aprov|autoriz|devolv|volta|entreg|busc|retir|emit|arquiva|carimb|publica|junta|anexa|avali|decid|paga|agend|atend|separ|calcul|elabor|valid|distribu|libera|consult|liga|avis|lanc|empenh|liquid)\w*/g;
+  var QUEM_FAZ = /\b(?:rh|recursos humanos|chef\w*|diret\w*|geren\w*|coorden\w*|secretari\w*|protocolo|arquivo|juridico|financeiro|setor|servidor\w*|cidada\w*|usuari\w*|requerente\w*|solicitante\w*|alun\w*|pacient\w*|empresas?|fornecedor\w*|gestor\w*|atendente\w*|recepc\w*|ti|equipe|fiscal|almoxarifado|patrimonio)\b/g;
+  var PARTES_EXIGENCIA = [/\b(?:documento|documentac|papelada|anexos?\b|declarac|laudo|parecer|oficio)\w*/, /\b(?:assin|firma\b)\w*/, /\bcopias?\b/, /\b(?:carimb|autentica)\w*/, /\b(?:formulari|requeriment)\w*/, /\b(?:comprovante|certid)\w*/, /\b(?:conferenci|confere|conferir|conferid)\w*/, /\b(?:portarias?|instruc(?:ao|oes) normativas?|normas?)\b/];
+  var COM_QUANTIDADE = /\b(?:\d+|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez) (?:\w+ )?(?:documento|assinatura|copia|via|carimbo|formulario|comprovante|certid|conferencia|declarac|anexo)/;
+  function diferentes(l) { return l.filter(function (x, i) { return l.indexOf(x) === i; }).length; }
+  function bastaFluxo(t) {
+    var acoes = diferentes((t.match(PARTES_FLUXO) || []).map(function (x) { return x.slice(0, 4); }));
+    return acoes > 2 || acoes === 2 && diferentes((t.match(QUEM_FAZ) || []).map(function (x) { return x.slice(0, 5); })) > 1;
+  }
+  function bastaExigencia(t) { return PARTES_EXIGENCIA.filter(function (x) { return x.test(t); }).length > 1 || COM_QUANTIDADE.test(t); }
+
+  // sustenta: o que foi contado fala disso. basta: a base mínima, quando uma menção é pouco. pergunta: a pergunta da IA era sobre isso, e a pessoa respondeu.
   var DIMENSOES = [
-    { nome: 'Fluxo e etapas', assunto: /\b(?:etapas?|fluxo|passos?|sequencia)\b/, perguntar: 'Quais são as etapas, na ordem, e quem faz cada uma?',
+    { nome: 'Fluxo e etapas', assunto: /\b(?:etapas?|fluxo|passos?|sequencia)\b/, basta: bastaFluxo, perguntar: 'Quais são as etapas, na ordem, e quem faz cada uma?',
       sustenta: function (t) { var a = t.match(ACAO) || []; return a.length > 1 || a.length === 1 && t.split(/[,;.]| e | depois | entao /).filter(function (x) { return x.trim(); }).length > 1; },
       pergunta: /\b(?:etapas?|passo a passo|passos|quem faz|o que acontece|logo depois|em seguida)\b/ },
-    { nome: 'Exigências e documentos', assunto: /\b(?:exig\w*|document\w*|assinatur\w*|normas?|conferenc\w*)\b/, perguntar: 'Que documentos, assinaturas e conferências são exigidos?',
+    { nome: 'Exigências e documentos', assunto: /\b(?:exig\w*|document\w*|assinatur\w*|normas?|conferenc\w*)\b/, basta: bastaExigencia, perguntar: 'Que documentos, assinaturas e conferências são exigidos?',
       sustenta: function (t) { return /\b(?:documento\w*|documentac\w*|assin\w*|copias?|carimb\w*|formulari\w*|requeriment\w*|comprovante\w*|certido\w*|certidao|autentica\w*|conferenci\w*|confere\w*|conferir|exig\w*|portarias?|instruc(?:ao|oes) normativas?|normas?|parecer\w*|laudos?|oficios?|anexos?|declarac\w*|firma|papelada)\b/.test(t); },
       pergunta: /\b(?:quais|que|quantos|quantas|algum\w*|precisa\w*|exig\w*|pede\w*|existe\w*|ha|quem)\b[^?]{0,40}\b(?:document\w*|assin\w*|copias?|exig\w*|conferenc\w*|confere\w*|formular\w*|normas?|portarias?)/ },
     { nome: 'Tempo e filas', assunto: /\b(?:tempos?|prazos?|esper\w*|filas?|demor\w*|volume|quantidade)\b/, firme: DURACAO, perguntar: 'Quanto tempo leva do pedido à entrega e onde o pedido fica parado?',
@@ -111,10 +128,13 @@
     var p = processo || {};
     if (dim === DIMENSOES[2] && sabe(p.tempo) && /\d|\b(?:um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|dez|quinze|vinte|trinta)\b|\w{5,}/.test(util(p.tempo))) return true;
     var fala = FALAM.filter(function (c) { return sabe(p[c]) && !(dim === DIMENSOES[0] && c !== 'etapas'); });
-    if (fala.some(function (c) { return dim.sustenta(util(p[c])); })) return true;
-    return respondidas(respostas).some(function (r) {
+    var lidas = respondidas(respostas);
+    if (dim.basta) {
+      if (dim.basta(fala.map(function (c) { return util(p[c]); }).concat(lidas.map(function (r) { return util(r.resposta); })).join('. '))) return true;
+    } else if (fala.some(function (c) { return dim.sustenta(util(p[c])); })) return true;
+    return lidas.some(function (r) {
       var x = separar(r.resposta), q = simples(r.pergunta);
-      if (dim.sustenta(x.tem)) return true;
+      if (dim.sustenta(x.tem) && (!dim.basta || dim.pergunta.test(q))) return true;
       if (x.falta || !dim.pergunta.test(q)) return false; // respondeu outra coisa e disse que isto faltou
       if (NEGA.test(x.tem) || CONFIRMA.test(x.tem)) return true;
       // pergunta sobre duas coisas: a resposta vale para aquela de que ela fala
@@ -175,6 +195,51 @@
     return !(tempo && /\b(?:tempo|prazo|dias?|horas?|demora|espera)\b/.test(simples(x.nome) + ' ' + t));
   }
 
+  // meta a definir: o "como medir" e o nome não podem trazer o número que a meta deixou de ter
+  var COMO_PADRAO = 'Medir como está hoje e comparar depois da mudança';
+  var ALVO = /\b(?:metas?|ating\w*|alcanc\w*|cheg\w* a|superior\w*|acima de|abaixo de|pelo menos|no minimo|no maximo|mais de|menos de|ate)\b|[<>≥≤]/;
+  function semNumeroNovo(x, contado) {
+    var tem = contado.match(NUMERO) || [];
+    x.como_medir = (String(x.como_medir || '').match(/[^.!?;]+(?:[.](?=\d)[^.!?;]+)*[.!?;]*\s*/g) || []).filter(function (f) {
+      var s = simples(f), n = (s.match(NUMERO) || []).filter(function (k) { return tem.indexOf(k) < 0; });
+      return !(n.length && (/\d\s*%|por cento/.test(s) || ALVO.test(s)));
+    }).join('').replace(/[;\s]+$/, '').trim() || COMO_PADRAO;
+    x.nome = String(x.nome || '').replace(/\s*\(?(?:(?:acima|superior|maior|igual|pelo menos|no mínimo|mais|menos|até|em|de|do que|a|que|ou|>|<|≥|≤)\s*)*(\d+(?:[.,]\d+)?)\s*%\)?/gi, function (t, n) { return tem.indexOf(n) < 0 ? '' : t; }).trim() || 'Resultado';
+  }
+
+  // ---------- avisos órfãos ----------
+  // número com unidade citado no aviso ("90%", "10 dias"): precisa estar no diagnóstico ou no que a pessoa contou
+  var CITADO = /\d+(?:[.,]\d+)?\s*(?:%|(?:segundo|minuto|hora|dia|semana|mes|ano)\w*)/g;
+  var EXTENSO = /\b(?:dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|quinze|vinte|trinta|quarenta|cinquenta|sessenta|noventa)\b[^.|]{0,12}\b(?:segundo|minuto|hora|dia|semana|mes|ano)/;
+  var LISTA_CAMPOS = { dimensoes: ['comentario'], fluxo: ['etapa', 'comentario'], desperdicios: ['tipo', 'onde', 'efeito'], causas: ['problema', 'causa_raiz', 'perguntar'], recomendacoes: ['acao', 'como'], indicadores: ['nome', 'como_medir', 'meta'], cuidados: null };
+  function corpo(rel) {
+    var l = [rel.titulo, rel.resumo, rel.primeiro_passo];
+    Object.keys(LISTA_CAMPOS).forEach(function (c) { (Array.isArray(rel[c]) ? rel[c] : []).forEach(function (x) {
+      if (x && !x.sem_dados) l = l.concat(LISTA_CAMPOS[c] ? LISTA_CAMPOS[c].map(function (k) { return x[k]; }) : x);
+    }); });
+    return simples(l.filter(function (x) { return typeof x === 'string'; }).join(' | '));
+  }
+  var FALA_ESPERA = /\b(?:filas?|esperas?|esperam|aguard\w+|parad[oa]s?|represad\w*|acumul\w+|ocios\w+)\b/;
+  function semOrfaos(rel, processo, respostas) {
+    if (!Array.isArray(rel.conferir)) return rel;
+    var texto = corpo(rel), p = processo || {};
+    var tudo = texto + ' | ' + simples(Object.keys(p).map(function (k) { return p[k]; }).concat((respostas || []).map(function (r) { return r ? r.pergunta + ' ' + r.resposta : ''; })).join(' | '));
+    var temMeta = !Array.isArray(rel.indicadores) || rel.indicadores.some(function (x) { return !x.a_definir; });
+    rel.conferir = rel.conferir.map(function (a) {
+      var s = simples(a), m;
+      if (/^as metas sao sugestao/.test(s)) return temMeta ? a : null;
+      if (/^o diagnostico fala em fila/.test(s)) return FALA_ESPERA.test(texto) ? a : null;
+      if ((m = /^(O (?:tempo de hoje|número) citado|O diagnóstico cita sistema ou ferramenta) \(([^)]*)\)/.exec(a))) {
+        var ficam = m[2].split(', ').filter(function (t) { return texto.indexOf(simples(t)) >= 0; });
+        return ficam.length ? a.replace('(' + m[2] + ')', function () { return '(' + ficam.join(', ') + ')'; }) : null;
+      }
+      return (s.match(CITADO) || []).every(function (n) {
+        return tudo.replace(/\s+%/g, '%').indexOf(n.replace(/\s+%/, '%')) >= 0 || !/%/.test(n) && EXTENSO.test(tudo); // "vinte e cinco dias": na dúvida, o aviso fica
+      }) ? a : null;
+    }).filter(Boolean);
+    return rel;
+  }
+
   var AVISO = 'Sem dados para avaliar: ';
   function sustentar(rel, processo, respostas) {
     if (!rel) return rel;
@@ -193,7 +258,8 @@
       if (!veioDoRelato(x.onde, lista, 0.5) || semBase([x.tipo, x.onde, x.efeito].join(' '), lista, tempo)) x.a_confirmar = true; else delete x.a_confirmar;
     });
     if (Array.isArray(rel.indicadores)) rel.indicadores.forEach(function (x) {
-      if (!x.a_definir && metaSemBase(x, contado, duracao)) { x.a_definir = true; x.meta = META_A_DEFINIR; }
+      if (!x.a_definir && (metaSemBase(x, contado, duracao) || /^\W*a definir\b/.test(simples(x.meta)))) { x.a_definir = true; x.meta = META_A_DEFINIR; }
+      if (x.a_definir) semNumeroNovo(x, contado);
     });
     rel.causas = (rel.causas || []).map(function (c) {
       var certa = veioDoRelato(c.causa_raiz, lista, 0.6) && veioDoRelato(c.problema, lista, 0.5) && !semBase(c.problema + ' ' + c.causa_raiz, lista, tempo);
@@ -203,7 +269,7 @@
     });
     if (faltam.length) rel.conferir = [AVISO + faltam.join(', ') + '. Essas partes ficaram sem nota e fora da nota geral.']
       .concat((rel.conferir || rel.contradicoes || []).filter(function (x) { return String(x).indexOf(AVISO) !== 0; }));
-    return rel;
+    return semOrfaos(rel, processo, respostas);
   }
-  return { sustentar: sustentar, separar: separar, util: util, temDados: temDados, sabe: sabe, DIMENSOES: DIMENSOES, SEM_DADOS: SEM_DADOS, POSSIVEL: POSSIVEL, PERGUNTA_CAUSA: PERGUNTA_CAUSA };
+  return { sustentar: sustentar, semOrfaos: semOrfaos, metaSemBase: metaSemBase, META_A_DEFINIR: META_A_DEFINIR, DURACAO: DURACAO, MINIMO: MINIMO, separar: separar, util: util, temDados: temDados, sabe: sabe, DIMENSOES: DIMENSOES, SEM_DADOS: SEM_DADOS, POSSIVEL: POSSIVEL, PERGUNTA_CAUSA: PERGUNTA_CAUSA };
 });
