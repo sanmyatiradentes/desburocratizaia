@@ -4,7 +4,7 @@
  * que não estão no que a pessoa contou saem marcados "(suposição da IA, confirme)" e entram em "Confira antes de usar".
  * O que falta saber vira pergunta. Metas ficam de fora: já têm selo próprio na tela e no PDF.
  */
-const { sustentar } = require('../../js/sustento.js'); // o mesmo código da página
+const { sustentar, separar } = require('../../js/sustento.js'); // o mesmo código da página
 const MARCA = 'suposição da IA, confirme';
 const simples = t => String(t == null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const POR_EXTENSO = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12,
@@ -29,10 +29,12 @@ const ASSUME = /\ba confirmar\b|\bconfirme\b|suposicao|\bnao (?:foi |foram |ha )
 
 /** O que a pessoa contou. A pergunta da IA só vale como dito se a resposta não a nega; os números dela, só se a resposta confirma. */
 function oQueContou(processo, respostas) {
-  const base = Object.values(processo || {}).filter(v => typeof v === 'string').join('\n');
+  // "tempo de espera não foi informado" não é contar que há espera
+  const vale = v => { const x = separar(v); return x.falta ? x.tem : String(v); };
+  const base = Object.values(processo || {}).filter(v => typeof v === 'string').map(vale).join('\n');
   let texto = base, comNumero = base;
   for (const r of respostas || []) {
-    const resp = String(r && r.resposta || '').trim(), s = simples(resp).toLowerCase();
+    const resp = vale(r && r.resposta || '').trim(), s = simples(resp).toLowerCase();
     if (!resp || /^nao sei\b/.test(s)) continue;
     const nega = /^(nao|nenhum|nunca|nada)\b/.test(s), confirma = /^(sim|isso|exato|correto|certo)\b/.test(s);
     texto += '\n' + (nega ? '' : `${r.pergunta || ''} `) + resp;
@@ -56,7 +58,10 @@ function naoContado(frase, dito, soNomeados) {
     const nome = m[1].toLowerCase().replace('.', '\\.');
     if (!new RegExp(`(?<!\\b(?:nao|eu|so|que) )\\b${nome}\\b`).test(dito.t)) achados.push({ tipo: 'sistema', trecho: m[1] });
   }
-  if (soNomeados) return achados;
+  if (soNomeados) { // proposta pode ter prazo e ferramenta nova, mas não uma porcentagem que ninguém informou
+    for (const m of s.matchAll(QUANTIA)) if (m[2] === '%' && !dito.numeros.has(valor(m[1]))) achados.push({ tipo: 'numero', trecho: como(m.index, m[0].length) });
+    return achados;
+  }
   if (!/\b(lei|decreto|lc)\s+(?:n\S*\s+)?\d/.test(s)) {
     for (const p of prazos(s)) if (!dito.prazos.has(p.h)) achados.push({ tipo: 'tempo', trecho: como(p.i, p.n) });
     for (const m of s.matchAll(QUANTIA)) if (!dito.numeros.has(valor(m[1])) && !/^\s*lean/.test(s.slice(m.index + m[0].length))) achados.push({ tipo: 'numero', trecho: como(m.index, m[0].length) });
@@ -112,6 +117,7 @@ function conferir(rel, processo, respostas) {
   // recomendação pode propor ferramenta nova; só não pode supor que o órgão já usa um sistema pelo nome
   for (const r of rel.recomendacoes || []) { tratar(r, 'como', true); tratar(r, 'acao', true, 'como'); }
   tratar(rel, 'primeiro_passo', true);
+  for (const x of rel.indicadores || []) { tratar(x, 'como_medir', true); tratar(x, 'nome', true, 'como_medir'); }
 
   const avisos = Object.keys(AVISO).map(tipo => {
     const t = [...new Set(achados.filter(a => a.tipo === tipo).map(a => a.trecho))].slice(0, 4).join(', ');
@@ -122,7 +128,7 @@ function conferir(rel, processo, respostas) {
   if (!dito.prazos.size && !perguntas.some(p => /tempo|dias|prazo|demora/i.test(p))) perguntas.unshift('Quanto tempo o processo leva hoje, do pedido à entrega?');
   const semNota = (rel.conferir || []).slice(0, (rel.dimensoes || []).some(d => d.sem_dados) ? 1 : 0); // aviso posto por sustentar()
   rel.conferir = [...semNota, ...lista(rel.contradicoes), ...avisos, ...lista(rel.suposicoes).slice(0, 4).map(s => `Suposição da IA: ${s}`), ...perguntas.map(p => `Falta saber: ${p}`)];
-  if ((rel.indicadores || []).length) rel.conferir.push('As metas são sugestão da IA. O gestor precisa validar antes de adotar.');
+  if ((rel.indicadores || []).some(x => !x.a_definir)) rel.conferir.push('As metas são sugestão da IA. O gestor precisa validar antes de adotar.');
   delete rel.suposicoes; delete rel.perguntas_em_aberto;
   return rel;
 }

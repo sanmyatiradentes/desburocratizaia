@@ -51,9 +51,45 @@ assert.equal(causa('A chefia centraliza a assinatura', { etapas: 'x' }, r('A che
 assert.equal(causa('A chefia centraliza a assinatura', { etapas: 'x' }, r('A chefia centraliza a assinatura?', 'Não sei')), false);
 assert.equal(causa('A chefia centraliza a assinatura', { etapas: 'x' }, r('A chefia centraliza a assinatura?', 'Sim')), true);
 
+// dizer que o dado não foi informado, em qualquer redação, não sustenta nota
+for (const t of ['O tempo de espera e o volume não foram informados', 'Uso de sistemas ou planilhas não foi informado', 'Tempo de espera, porém, não foi informado', 'Tempo de espera? Não informado.',
+  'Não foram informados tempo de espera, filas, sistemas', 'Sem informação sobre filas nem sistemas', 'Ninguém sabe quanto demora', 'Nenhum sistema foi mencionado', 'O relato não informa se há espera',
+  'Não sei quanto tempo leva e se usa sistema', 'Não ficou claro se há fila', 'Não foi possível identificar o tempo de espera', 'Faltou dizer se usam planilha', 'Espera: n/i', 'O tempo de espera é desconhecido', 'A fila não consta no relato',
+  'A satisfação do cidadão não foi informada']) {
+  assert.deepEqual(com({ etapas: t }), [], t); assert.deepEqual(com({ etapas: 'x', tempo: t, incomodo: t }), [], t);
+  assert.deepEqual(com({ etapas: 'x' }, r('Quanto tempo o pedido fica parado?', t)), [], t);
+  assert.deepEqual(com({ etapas: 'x' }, r('Vocês usam algum sistema?', t)), [], t);
+}
+// o que foi contado junto continua valendo, e falta de informação que é problema do processo também
+assert.deepEqual(com({ etapas: 'O RH confere, a chefia assina e o tempo de espera não foi informado' }), [0, 1]);
+assert.deepEqual(com({ etapas: 'x', tempo: 'Não sei ao certo, uns 20 dias' }), [2]);
+assert.deepEqual(com({ etapas: 'x', incomodo: 'Há fila, mas não sei o volume' }), [2]);
+assert.deepEqual(com({ etapas: 'x', incomodo: 'O cidadão não é informado do andamento' }), [4]);
+assert.deepEqual(com({ etapas: 'x' }, r('Quanto tempo demora e que sistema usam?', '5 dias')), [2]); // pergunta dupla, resposta de uma
+// comentário da IA que admite a falta derruba a nota, mesmo com alguma palavra contada
+const nota = (i, comentario, p) => { const v = ia(); v.dimensoes[i].comentario = comentario; return S.sustentar(v, p, []).dimensoes[i].nota; };
+const Q = { etapas: 'O pedido demora na chefia e é feito em papel.' };
+assert.equal(nota(2, 'Há demora, mas tempo de espera e volume não foram informados.', Q), null);
+assert.equal(nota(3, 'O uso de sistemas ou planilhas não foi informado.', Q), null);
+assert.equal(nota(2, 'Há demora na chefia.', Q), 4);
+assert.equal(nota(2, 'Leva 25 dias, mas o volume não foi informado.', { ...Q, tempo: '25 dias' }), 4);
+// desperdício e causa sem base; meta com número que ninguém informou
+const D = p => S.sustentar({ causas: [{ problema: 'A chefia assina', causa_raiz: 'A chefia assina e o pedido entra na fila' }], desperdicios: [{ tipo: 'espera', onde: 'A chefia assina', efeito: 'Possível formação de fila' },
+  { tipo: 'talento não aproveitado', onde: 'A chefia assina', efeito: 'Trabalho simples' }, { tipo: 'transporte', onde: 'A chefia assina', efeito: 'Mais um passo' }],
+  indicadores: [{ nome: 'Aprovação', como_medir: 'Pesquisa', meta: 'Aprovação superior a 90%' }, { nome: 'Tempo total', como_medir: 'Datas', meta: 'Até 10 dias' }, { nome: 'Regras', como_medir: 'Lista', meta: 'Publicar a lista' }] }, p, []);
+const semT = D({ etapas: 'A chefia assina. O tempo de espera não foi informado.' }), comT = D({ etapas: 'A chefia assina e o pedido entra na fila.', tempo: '25 dias' });
+assert.deepEqual(semT.desperdicios.map(d => !!d.a_confirmar), [true, true, false]); assert.equal(semT.causas[0].a_confirmar, true);
+assert.deepEqual(comT.desperdicios.map(d => !!d.a_confirmar), [false, true, false]); assert.equal(comT.causas[0].a_confirmar, undefined);
+assert.deepEqual(semT.indicadores.map(i => !!i.a_definir), [true, true, false]); assert.deepEqual(comT.indicadores.map(i => !!i.a_definir), [true, false, false]);
+assert.doesNotMatch(JSON.stringify(semT.indicadores), /90/);
+const plano = ia(); plano.recomendacoes = [{ acao: 'Pesquisar a satisfação', como: 'Buscar aprovação superior a 90%.', horizonte: 'rápida' }];
+conferir(ajustarRelatorio(plano), P, []); assert.match(plano.recomendacoes[0].como, /suposição da IA, confirme/);
+
 // diagnóstico antigo guardado: a página acerta ao abrir, sem chamar a IA; tela e PDF mostram igual
 const velho = { fase: 'relatorio', processo: P, respostas: [], relatorio: Object.assign(ia(), { conferir: [], texto_v: 2, titulo: 'Velho' }), data: 1 };
 delete velho.relatorio.causas[1].perguntar;
+velho.relatorio.desperdicios = [{ tipo: 'espera', onde: 'Na chefia', efeito: 'possível formação de fila' }];
+velho.relatorio.indicadores = [{ nome: 'Satisfação', como_medir: 'Pesquisa', meta: 'Aprovação superior a 90%' }];
 const raiz = { innerHTML: '', ouvir: {}, addEventListener(t, f) { this.ouvir[t] = f; }, scrollIntoView() {} }, escrito = [];
 const doc = new Proxy({}, { get: (_, k) => k === 'text' ? t => escrito.push([].concat(t).join(' ')) : k === 'splitTextToSize' ? t => [t] : k === 'getTextWidth' ? () => 10 : k === 'getNumberOfPages' ? () => 1 : k === 'output' ? () => 'x' : () => {} });
 const ctx = { document: { getElementById: i => i === 'dg-app' ? raiz : null, querySelector: () => null, querySelectorAll: () => [], addEventListener() {} },
@@ -67,6 +103,7 @@ await new Promise(k => setTimeout(k, 10));
 for (const saida of [raiz.innerHTML, escrito.join('\n')]) {
   assert.equal(saida.match(/sem dados para avaliar/g).length, 3); assert.match(saida, /sem dados para dar nota/);
   assert.match(saida, /Possível causa, a confirmar: Cultura/); assert.match(saida, /O que perguntar: Quem faz/); assert.match(saida, /Causa: Falta documento/);
+  assert.match(saida, /Espera \(possível, a confirmar\)/); assert.match(saida, /Meta: a definir pelo gestor/); assert.doesNotMatch(saida, /90%/);
   assert.doesNotMatch(saida, /null|undefined|NaN/);
 }
 assert.equal(raiz.innerHTML.match(/dg-bol/g).length, 2);

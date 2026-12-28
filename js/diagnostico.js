@@ -213,6 +213,9 @@
   function textoNota(R) { return !R.nota_geral ? 'sem dados para dar nota' : NIVEL[R.nota_geral]; }
   function baseNota(R) { return R.nota_geral && R.avaliadas && R.avaliadas < 5 ? 'média de ' + R.avaliadas + ' das 5 partes' : ''; }
   function causaTxt(x) { return (x.a_confirmar ? 'Possível causa, a confirmar: ' : 'Causa: ') + ponto(x.causa_raiz) + (x.a_confirmar ? ' O que perguntar: ' + x.perguntar : ''); }
+  function tipoDesp(x) { return maiuscula(x.tipo) + (x.a_confirmar ? ' (possível, a confirmar)' : ''); }
+  function efeitoDesp(x) { return (x.a_confirmar && x.efeito ? 'Se for confirmado: ' : '') + maiuscula(ponto(x.efeito)); }
+  function tituloDesp(R) { return R.desperdicios.every(function (x) { return x.a_confirmar; }) ? 'Possíveis desperdícios, a confirmar' : 'Desperdícios encontrados'; }
   function classeFluxo(c) { return c === 'agrega valor' ? 'valor' : c === 'necessária' ? 'nec' : 'desp'; }
 
   // diagnóstico guardado antes do quadro completo só tem as contradições
@@ -237,8 +240,8 @@
       '<h4>O fluxo de hoje, etapa por etapa</h4><ol class="dg-fluxo">' + (R.fluxo || []).map(function (f) {
         return '<li class="' + classeFluxo(f.classe) + '"><div><b>' + esc(f.etapa) + '</b><em>' + esc(f.classe) + '</em></div><span>' + esc(f.comentario) + '</span></li>'; }).join('') + '</ol>' +
       '<p class="dg-legenda"><em class="valor">agrega valor</em> o que quem é atendido quer · <em class="nec">necessária</em> exigida por lei ou controle real · <em class="desp">desperdício</em> pode sair ou ser simplificada</p>' +
-      (R.desperdicios && R.desperdicios.length ? '<h4>Desperdícios encontrados</h4><ul class="dg-lista">' + R.desperdicios.map(function (x) {
-        return '<li><b>' + esc(maiuscula(x.tipo)) + ':</b> ' + esc(ponto(x.onde)) + ' <span>' + esc(ponto(x.efeito)) + '</span></li>'; }).join('') + '</ul>' : '') +
+      (R.desperdicios && R.desperdicios.length ? '<h4>' + tituloDesp(R) + '</h4><ul class="dg-lista">' + R.desperdicios.map(function (x) {
+        return '<li><b>' + esc(tipoDesp(x)) + ':</b> ' + esc(ponto(x.onde)) + ' <span>' + esc(efeitoDesp(x)) + '</span></li>'; }).join('') + '</ul>' : '') +
       (R.causas && R.causas.length ? '<h4>Causas de fundo</h4><ul class="dg-lista">' + R.causas.map(function (x) {
         return '<li><b>' + esc(x.problema) + '</b> <span>' + esc(causaTxt(x)) + '</span></li>'; }).join('') + '</ul>' : '') +
       '<h4>Plano de mudança</h4>' + ['rápida', 'média', 'estrutural'].filter(function (h) { return porHor[h]; }).map(function (h) {
@@ -248,7 +251,7 @@
       (R.base_legal && R.base_legal.length ? '<h4>Base legal para mudar</h4><ul class="dg-lista">' + R.base_legal.map(function (b) {
         return '<li><a href="' + esc(b.link) + '" target="_blank" rel="noopener">' + esc(b.norma) + ', ' + esc(b.dispositivo) + ' ↗</a> <span>' + esc(b.como_ajuda) + '</span></li>'; }).join('') + '</ul>' : '') +
       '<h4>Como medir o resultado</h4><ul class="dg-lista">' + (R.indicadores || []).map(function (x) {
-        return '<li><b>' + esc(x.nome) + '</b> <span>' + esc(ponto(x.como_medir)) + ' Meta: ' + esc(ponto(x.meta)) + '</span> <em class="dg-selo">' + SELO + '</em></li>'; }).join('') + '</ul>' +
+        return '<li><b>' + esc(x.nome) + '</b> <span>' + esc(ponto(x.como_medir)) + ' Meta: ' + esc(ponto(x.meta)) + '</span>' + (x.a_definir ? '' : ' <em class="dg-selo">' + SELO + '</em>') + '</li>'; }).join('') + '</ul>' +
       '<h4>Cuidados</h4><ul class="dg-lista">' + (R.cuidados || []).map(function (x) { return '<li><span>' + esc(x) + '</span></li>'; }).join('') + '</ul>' +
       '<div class="dg-passo"><b>Primeiro passo, ainda esta semana</b><p>' + esc(R.primeiro_passo) + '</p></div>' +
       (R.sugestoes_site && R.sugestoes_site.length ? '<p class="dg-site">No site, ajudam nisso: <b>' + R.sugestoes_site.map(esc).join('</b>, <b>') + '</b>.</p>' : '') +
@@ -511,8 +514,8 @@
     paragrafo('Agrega valor: o que quem é atendido quer. Necessária: exigida por lei ou controle real. Desperdício: pode sair ou ser simplificada.', {tam: 8.5, cor: COR.cinza, justo: false, depois: 2});
 
     if (R.desperdicios && R.desperdicios.length) {
-      titulo('Desperdícios encontrados');
-      R.desperdicios.forEach(function (x) { item(maiuscula(x.tipo) + ': ' + x.onde, maiuscula(ponto(x.efeito)), {marca: COR.desp}); });
+      titulo(tituloDesp(R));
+      R.desperdicios.forEach(function (x) { item(tipoDesp(x) + ': ' + x.onde, efeitoDesp(x), {marca: COR.desp}); });
     }
     if (R.causas && R.causas.length) {
       titulo('Causas de fundo');
@@ -539,7 +542,7 @@
     }
 
     titulo('Como medir o resultado');
-    (R.indicadores || []).forEach(function (x) { item(x.nome, ponto(x.como_medir) + ' Meta: ' + ponto(x.meta), {marca: COR.marinho, meta: maiuscula(SELO), corMeta: COR.desp}); });
+    (R.indicadores || []).forEach(function (x) { item(x.nome, ponto(x.como_medir) + ' Meta: ' + ponto(x.meta), {marca: COR.marinho, meta: x.a_definir ? '' : maiuscula(SELO), corMeta: COR.desp}); });
 
     titulo('Cuidados');
     (R.cuidados || []).forEach(function (x) { item(x, '', {marca: COR.desp}); });
