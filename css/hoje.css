@@ -178,3 +178,11 @@ body.md-aberto{overflow:hidden}
 .md-acoes{flex-wrap:wrap}
 /* texto corrido justificado nos cartões (com hifenização em português) */
 .md-card p,.hj-card p,.tr-dia p{text-align:justify;hyphens:auto;-webkit-hyphens:auto}
+
+/* Lembretes pararam de chegar: aviso com um toque para religar */
+.lb-religar{display:flex;align-items:center;gap:.6rem;background:#fff7e6;border:1px solid #f5d38a;padding:.55rem .8rem;font-size:.85rem;color:var(--marinho);}
+.lb-religar span{flex:1;}
+.lb-religar .btn-primary{width:auto;margin:0;padding:.45rem .9rem;font-size:.82rem;}
+.lb-religar-x{background:none;border:none;font-size:1.3rem;line-height:1;color:rgba(13,17,23,.45);cursor:pointer;padding:.3rem;}
+.lb-religar.fixo{position:fixed;left:12px;right:12px;top:76px;z-index:190;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);max-width:520px;margin:0 auto;}
+body.md-aberto .lb-religar.fixo{display:none;}

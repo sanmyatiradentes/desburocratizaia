@@ -418,7 +418,7 @@
     var r = await fetch(url, {method: metodo, headers: {'Content-Type': 'application/json'}, body: corpo ? JSON.stringify(corpo) : undefined});
     var j = {};
     try { j = await r.json(); } catch (e) {}
-    if (!r.ok) throw new Error(j.erro || ('erro ' + r.status));
+    if (!r.ok) { var er = new Error(j.erro || ('erro ' + r.status)); er.refazer = !!j.refazer; er.status = j.status; throw er; }
     return j;
   }
   // perm: a promessa de Notification.requestPermission(), pedida no mesmo instante do toque
@@ -426,15 +426,48 @@
   async function ativar(perm) {
     perm = await perm;
     if (perm !== 'granted') throw new Error('As notificações foram bloqueadas. No iPhone: Ajustes › Notificações › DesburocratizaIA › Permitir Notificações. No Android: toque no cadeado ao lado do endereço › Notificações › Permitir. Depois tente de novo.');
+    await conectar();
+  }
+
+  // Liga este aparelho ao servidor. Se o endereço guardado já morreu (a Apple/Google invalidou),
+  // joga fora e cria outro: reenviar o velho diria "pronto" sem nunca chegar nada.
+  async function conectar(novo) {
     var reg = await navigator.serviceWorker.ready;
     var insc = await reg.pushManager.getSubscription();
+    if (insc && novo) { await insc.unsubscribe(); insc = null; }
     if (!insc) {
       var chave = (await chamar('GET', '/api/push/inscrever')).chave;
       insc = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: base64ParaBytes(chave)});
     }
-    await chamar('POST', '/api/push/inscrever', dadosParaServidor(insc));
+    try { await chamar('POST', '/api/push/inscrever', dadosParaServidor(insc)); }
+    catch (e) { if (e.refazer && !novo) return conectar(true); throw e; }
+    gravar('dbia_lembretes_ligado', true);
+    avisoReligar(false);
+    return insc;
   }
+
+  // Notificação que confirma os horários; se o endereço estiver morto, refaz a ligação e tenta de novo.
+  async function confirmarHorarios() {
+    var enviar = async function () { return chamar('POST', '/api/push/teste', {inscricao: (await inscricaoAtual()).toJSON(), confirmar: true}); };
+    try { await enviar(); }
+    catch (e) { if (!e.status || e.status[0] !== 'removida') throw e; await conectar(true); await enviar(); }
+  }
+
+  // Aviso de que os lembretes pararam, com um botão que religa em um toque.
+  function avisoReligar(mostrar) {
+    [].forEach.call(document.querySelectorAll('.lb-religar'), function (x) { x.remove(); });
+    if (!mostrar) return;
+    var html = '<span>🔔 Seus lembretes pararam de chegar.</span><button class="btn-primary" data-lb-religar="1">Religar</button>' +
+      '<button class="lb-religar-x" data-lb-religar-x="1" aria-label="Dispensar">×</button>';
+    [[document.querySelector('#meu-dia .md-trilho'), ''], [null, ' fixo']].forEach(function (onde) {
+      var d = document.createElement('div'); d.className = 'lb-religar' + onde[1]; d.innerHTML = html;
+      if (onde[0]) onde[0].parentNode.insertBefore(d, onde[0]); else document.body.appendChild(d);
+    });
+  }
+
   async function desativar() {
+    gravar('dbia_lembretes_ligado', false);
+    avisoReligar(false);
     var insc = await inscricaoAtual();
     if (insc) {
       try { await chamar('DELETE', '/api/push/inscrever', {inscricao: insc.toJSON()}); } catch (e) {}
@@ -443,10 +476,15 @@
   }
   // Passo da trilha mudou ou a pessoa voltou ao site: atualiza o servidor (se o lembrete estiver ligado).
   async function sincronizar() {
+    if (!suporta) return;
+    var ligado = ler('dbia_lembretes_ligado', null);
+    if (ligado === false) return;
     try {
       var insc = await inscricaoAtual();
-      if (insc && Notification.permission === 'granted') await chamar('POST', '/api/push/inscrever', dadosParaServidor(insc));
-    } catch (e) {}
+      if (Notification.permission === 'granted' && (insc || ligado)) await conectar();
+      // sem ligação, mas a pessoa já tinha ligado antes (ou a permissão foi retirada): avisa
+      else if (ligado || (Notification.permission === 'granted' && ler('dbia_lembretes', null))) avisoReligar(true);
+    } catch (e) { if (navigator.onLine !== false && !(e instanceof TypeError)) avisoReligar(true); }
   }
   document.addEventListener('dbia:trilhas', function () {
     sincronizar();
@@ -644,12 +682,9 @@
       if (cfg.trilha.on && triEscolhida && (!trilhaAtiva() || trilhaAtiva().t.id !== triEscolhida)) escolherTrilha(triEscolhida);
       b.disabled = true; estado('Ligando…');
       try {
-        var jaLigado = !!(await inscricaoAtual()) && Notification.permission === 'granted';
         await ativar(pedido);
-        var teste = '';
-        if (!jaLigado) {  // ao ligar, chega uma única notificação confirmando os horários
-          try { await chamar('POST', '/api/push/teste', {inscricao: (await inscricaoAtual()).toJSON(), confirmar: true}); teste = ' Chegou uma notificação confirmando os horários.'; } catch (er2) {}
-        }
+        await confirmarHorarios();  // prova que chega: se falhar, a pessoa vê o erro em vez de "Pronto!"
+        var teste = ' Enviamos uma notificação confirmando os horários.';
         estado('🔔 Pronto! Todos os dias: ' + lista(resumoHorarios(cfg)) + '.' + teste);
         // fecha o painel e já mostra o dia de hoje com o que foi escolhido
         setTimeout(function () { $('lembrete').hidden = true; abrirMeuDia('tudo'); }, 1800);
@@ -657,6 +692,13 @@
       catch (er) { estado(er.message, true); }
       b.disabled = false;
     }
+    else if (b.dataset.lbReligar) {
+      var perm = Notification.permission === 'granted' ? Promise.resolve('granted') : Notification.requestPermission();
+      b.disabled = true; b.textContent = 'Religando…';
+      try { await ativar(perm); await confirmarHorarios(); avisoReligar(false); }
+      catch (er) { fecharMeuDia(); await abrirPainel(); estado(er.message, true); avisoReligar(true); }
+    }
+    else if (b.dataset.lbReligarX) { gravar('dbia_lembretes_ligado', false); avisoReligar(false); }
     else if (b.dataset.lbTeste) {
       b.disabled = true; estado('Enviando…');
       try {

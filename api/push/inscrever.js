@@ -13,6 +13,7 @@ module.exports = async function handler(req, res) {
 
   if (req.method === 'DELETE') {
     await db.execute({ sql: 'DELETE FROM inscricoes WHERE endpoint = ?', args: [endpoint] });
+    console.log('[push] a pessoa desligou os lembretes');
     return res.status(200).json({ ok: true });
   }
   if (req.method !== 'POST') return res.status(405).json({ erro: 'Método não permitido.' });
@@ -22,6 +23,10 @@ module.exports = async function handler(req, res) {
   if (!curto(keys.p256dh, 200) || !curto(keys.auth, 100)) return res.status(400).json({ erro: 'Inscrição inválida.' });
   const fuso = typeof b.fuso === 'string' && b.fuso.length < 60 ? b.fuso : 'America/Manaus';
   const lembretes = b.lembretes || {};
+
+  // Endereço que já morreu: gravar de novo não adianta, o aparelho precisa criar outro.
+  const morta = await db.execute({ sql: 'SELECT 1 FROM mortas WHERE endpoint = ?', args: [endpoint] });
+  if (morta.rows[0]) return res.status(410).json({ erro: 'A ligação deste aparelho venceu.', refazer: true });
 
   // Se o horário de hoje já passou (inscrição nova ou horário trocado), o primeiro envio é amanhã.
   const agora = agoraLocal(fuso);

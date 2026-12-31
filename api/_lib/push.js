@@ -24,6 +24,8 @@ async function banco() {
     tri_hora TEXT, tri_on INTEGER DEFAULT 1, ultimo_tri TEXT,
     trilha TEXT, trilha_feitos INTEGER, trilha_ultimo TEXT, trilha_extra INTEGER DEFAULT 0, trilha_parabens TEXT,
     criado TEXT, atualizado TEXT)`);
+  // Endereços que a Apple/Google invalidou: se o aparelho reenviar um deles, o app cria outro.
+  await db.execute('CREATE TABLE IF NOT EXISTS mortas (endpoint TEXT PRIMARY KEY, motivo TEXT, em TEXT)');
   return db;
 }
 
@@ -91,7 +93,10 @@ async function enviar(insc, msg) {
   } catch (e) {
     // 404/410: o aparelho cancelou ou desinstalou — a inscrição sai sozinha.
     if (e.statusCode === 404 || e.statusCode === 410) {
-      await (await banco()).execute({ sql: 'DELETE FROM inscricoes WHERE endpoint = ?', args: [insc.endpoint] });
+      const b = await banco();
+      await b.execute({ sql: "INSERT OR REPLACE INTO mortas (endpoint, motivo, em) VALUES (?, ?, datetime('now'))", args: [insc.endpoint, String(e.statusCode)] });
+      await b.execute({ sql: 'DELETE FROM inscricoes WHERE endpoint = ?', args: [insc.endpoint] });
+      console.log('[push] inscrição removida: o serviço respondeu', e.statusCode);
       return 'removida';
     }
     return 'erro ' + (e.statusCode || e.message);
